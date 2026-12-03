@@ -5,6 +5,7 @@ export function useRecords<T>(load: (signal: AbortSignal) => Promise<T[]>) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
+  const [loaded, setLoaded] = useState<typeof load | null>(null);
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"saveError" | "duplicate" | null>(null);
@@ -19,11 +20,13 @@ export function useRecords<T>(load: (signal: AbortSignal) => Promise<T[]>) {
     void load(controller.signal).then(
       (records) => {
         if (controller.signal.aborted) return;
+        setLoaded(() => load);
         setRows(records);
         setStatus("ready");
       },
       () => {
         if (controller.signal.aborted) return;
+        setLoaded(() => load);
         setRows([]);
         setStatus("error");
       },
@@ -56,8 +59,8 @@ export function useRecords<T>(load: (signal: AbortSignal) => Promise<T[]>) {
   }
 
   return {
-    rows,
-    status,
+    rows: loaded === load ? rows : [],
+    status: loaded === load ? status : ("loading" as const),
     pending,
     error,
     save,

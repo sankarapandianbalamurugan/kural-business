@@ -40,6 +40,7 @@ export interface BusinessService {
 export type Services = {
   auth: AuthService;
   businesses: BusinessService;
+  finance?: import("../features/finance/service").FinanceService;
   catalog?: import("../features/catalog/service").CatalogService;
 };
 

@@ -455,3 +455,116 @@ main .catalog-pricing select {
   border-radius: var(--input-radius);
   padding: var(--space-3);
 }
+
+/* Transaction forms keep the catalogue and the bottom navigation layout. */
+.finance-page {
+  --finance-gap: var(--space-3);
+}
+.finance-page fieldset {
+  min-inline-size: 0;
+}
+.finance-page select,
+.finance-page textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  background: var(--surface);
+  padding: var(--space-2) var(--space-3);
+}
+.finance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--finance-gap, var(--space-3));
+}
+.finance-line {
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+  margin-block: var(--space-3);
+  border-radius: var(--input-radius);
+}
+.finance-line legend {
+  padding-inline: var(--space-2);
+  font-weight: 600;
+}
+.finance-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+.finance-check input {
+  min-height: auto;
+}
+.finance-summary {
+  margin-block: var(--space-3);
+}
+.finance-summary > div,
+.finance-allocations > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.finance-summary dd {
+  text-align: end;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.finance-lines,
+.finance-allocations,
+.finance-bills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.finance-lines > li,
+.finance-allocations > li {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.finance-bill-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.finance-bill-heading :is(a, div) > span {
+  display: block;
+  color: var(--muted);
+}
+.finance-tag {
+  background: var(--sage);
+  color: var(--ink);
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: 13px;
+}
+.finance-tag--unpaid,
+.finance-tag--partial {
+  background: var(--bg);
+}
+.finance-tag--reversed {
+  background: var(--bg);
+  text-decoration: line-through;
+}
+.finance-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.finance-quick > :first-child {
+  background: var(--lime);
+}
+.finance-page .button.primary {
+  background: var(--lime);
+}
+main:has(.catalog-page) ~ .floating-action[aria-expanded] {
+  display: grid;
+}
+@media (max-width: 370px) {
+  .finance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

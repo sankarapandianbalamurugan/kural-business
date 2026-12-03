@@ -434,8 +434,8 @@ begin
 
   v_kind := p_payload->>'kind';
   v_allowed := case v_kind
-    when 'sale' then array['party_id','lines','amount_paise','paid_paise','payment_method','expected_total_paise']
-    when 'purchase' then array['party_id','lines','paid_paise','payment_method','expected_total_paise']
+    when 'sale' then array['party_id','lines','amount_paise','paid_paise','paid_in_full','payment_method','expected_total_paise']
+    when 'purchase' then array['party_id','lines','paid_paise','paid_in_full','payment_method','expected_total_paise']
     when 'collection' then array['party_id','amount_paise','payment_method','allocations','allow_advance']
     when 'payment' then array['party_id','amount_paise','payment_method','allocations','allow_advance']
     when 'apply_advance' then array['party_id','advance_source_id','amount_paise','allocations']
@@ -596,7 +596,14 @@ begin
          and kural_private.financial_uint(p_payload->>'expected_total_paise', 1000000000000, 1) <> v_total then
         raise exception 'Reviewed total changed' using errcode = '23514';
       end if;
-      v_paid := kural_private.financial_uint(p_payload->>'paid_paise', v_total);
+      if p_payload ? 'paid_in_full' then
+        if (p_payload->'paid_in_full') is distinct from 'true'::jsonb or p_payload ? 'paid_paise' then
+          raise exception 'Choose a paid amount or full payment' using errcode = '22023';
+        end if;
+        v_paid := v_total;
+      else
+        v_paid := kural_private.financial_uint(p_payload->>'paid_paise', v_total);
+      end if;
       if v_paid > 0 and v_method is null then raise exception 'Payment method required' using errcode = '22023'; end if;
       if v_party_id is null and v_paid <> v_total then
         raise exception 'An unpaid sale requires a customer' using errcode = '22023';

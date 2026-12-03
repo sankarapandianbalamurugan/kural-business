@@ -1,5 +1,7 @@
+import { useFinanceCopy } from "../finance/copy";
+import { entryKinds } from "../finance/model";
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Button, Card, Dialog } from "../../components/ui";
 import { useLocale } from "../../i18n/locale";
@@ -7,10 +9,16 @@ import { useLocale } from "../../i18n/locale";
 import { useBusiness } from "../businesses/context";
 import { sections } from "./sections";
 
-export function WorkspaceShell() {
+export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
+  const { label } = useFinanceCopy();
+  const { pathname } = useLocation();
   const { locale, changeLocale, t } = useLocale();
   const { activeBusiness } = useBusiness();
   const [actionsOpen, setActionsOpen] = useState(false);
+  const financialActions =
+    finance && ["/", "/parties", "/bills"].includes(pathname);
+  const canPost =
+    activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   return (
     <>
       <header className="site-header">
@@ -24,16 +32,18 @@ export function WorkspaceShell() {
       <main>
         <Outlet />
       </main>
-      <Button
-        primary
-        className="floating-action"
-        aria-label={t.moreActions}
-        aria-haspopup="dialog"
-        aria-expanded={actionsOpen}
-        onClick={() => setActionsOpen(true)}
-      >
-        <Icon name="sale" />
-      </Button>
+      {(!finance || (financialActions && canPost)) && (
+        <Button
+          primary
+          className="floating-action"
+          aria-label={t.moreActions}
+          aria-haspopup="dialog"
+          aria-expanded={actionsOpen}
+          onClick={() => setActionsOpen(true)}
+        >
+          <Icon name="sale" />
+        </Button>
+      )}
       <nav className="dock" aria-label={t.navigation}>
         {sections.map(({ key, path }) => (
           <NavLink key={key} to={path} end>
@@ -49,7 +59,25 @@ export function WorkspaceShell() {
           sheet
           onClose={() => setActionsOpen(false)}
         >
-          <p>{t.billingPending}</p>
+          {financialActions && canPost ? (
+            <div className="finance-quick">
+              {entryKinds.map((kind) => (
+                <Link
+                  className="button"
+                  key={kind}
+                  to={`/transactions/new/${kind}`}
+                  onClick={() => setActionsOpen(false)}
+                >
+                  {label(kind)}
+                </Link>
+              ))}
+              <Button disabled>
+                {label("expense")} · {label("unavailable")}
+              </Button>
+            </div>
+          ) : (
+            <p>{t.billingPending}</p>
+          )}
         </Dialog>
       )}
     </>

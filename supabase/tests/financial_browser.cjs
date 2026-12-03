@@ -1,0 +1,414 @@
+const assert = require("node:assert/strict");
+const { mkdirSync } = require("node:fs");
+const { randomUUID } = require("node:crypto");
+const { chromium } = require("playwright-core");
+const {
+  KURAL_TEST_EMAIL: email,
+  KURAL_TEST_PASSWORD: password,
+  KURAL_TEST_SECOND_EMAIL: secondEmail,
+  KURAL_TEST_SECOND_PASSWORD: secondPassword,
+  KURAL_TEST_SUPABASE_KEY: apiKey,
+  KURAL_TEST_SUPABASE_URL: backend,
+  KURAL_TEST_WEB_URL: frontend,
+  KURAL_TEST_CHROMIUM_PATH: executablePath,
+  KURAL_TEST_SCREENSHOT_DIR: screenshots,
+} = process.env;
+function loopback(address) {
+  const url = new URL(address);
+  assert.ok(url.protocol === "http:" && url.hostname === "127.0.0.1");
+  return url.origin;
+}
+const api = loopback(backend);
+const ui = loopback(frontend);
+assert.ok(apiKey && password && secondPassword && email !== secondEmail);
+assert.ok(
+  [email, secondEmail].every((address) => address?.endsWith("@example.test")),
+);
+if (screenshots) mkdirSync(screenshots, { recursive: true });
+let token,
+  stage = "fixtures";
+async function call(
+  path,
+  body,
+  method = body ? "POST" : "GET",
+  expected = 200,
+) {
+  const r = await fetch(api + path, {
+    method,
+    headers: {
+      apikey: apiKey,
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      prefer: "return=representation",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json();
+  assert.ok(
+    [expected].flat().includes(r.status),
+    JSON.stringify({
+      path,
+      status: r.status,
+      code: data?.code,
+      message: data?.message,
+    }),
+  );
+  return data;
+}
+const rpc = (name, body, expected = 200) =>
+  call("/rest/v1/rpc/" + name, body, "POST", expected);
+(async () => {
+  token = (
+    await call("/auth/v1/token?grant_type=password", { email, password })
+  ).access_token;
+  const name = "QA Shop " + randomUUID().slice(0, 5);
+  const create = (shop) =>
+    rpc("create_business", {
+      p_shop_name: shop,
+      p_owner_name: "Test Owner",
+      p_category: "retail",
+      p_request_id: randomUUID(),
+    });
+  const shop = await create(name),
+    secondName = name + " II",
+    second = await create(secondName);
+  const insert = async (table, v) =>
+    (
+      await call("/rest/v1/" + table, { business_id: shop, ...v }, "POST", 201)
+    )[0].id;
+  const c = await insert("parties", {
+    kind: "customer",
+    name: "Test Customer",
+  });
+  const s = await insert("parties", {
+    kind: "supplier",
+    name: "Test Supplier",
+  });
+  const item = await insert("items", {
+    name: "Rice Bag",
+    unit: "Bag",
+    sale_paise: 20000,
+    purchase_paise: 10000,
+  });
+  const item2 = await insert("items", {
+    name: "Oil Bottle",
+    unit: "Bottle",
+    sale_paise: 12000,
+    purchase_paise: 8000,
+  });
+  async function direct(payload) {
+    const p = { p_business: shop, p_payload: payload };
+    const q = await rpc("preview_financial_transaction", p);
+    return rpc("post_financial_transaction", {
+      ...p,
+      p_request: randomUUID(),
+      p_confirmation: q.confirmation,
+    });
+  }
+  await direct({
+    kind: "opening_stock",
+    business_date: "2026-01-10",
+    lines: [{ item_id: item, quantity_thousandths: 10000, unit_paise: 10000 }],
+  });
+  const b = await chromium.launch({
+    executablePath,
+    args: [
+      "--disable-dev-shm-usage",
+      "--no-proxy-server",
+      "--no-zygote",
+      "--single-process",
+    ],
+  });
+  let page;
+  try {
+    page = await b.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(8000);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const heading = (name) => page.getByRole("heading", { name, exact: true });
+    const input = (name) => page.getByLabel(name, { exact: true });
+    const snap = (f) =>
+      screenshots &&
+      page.screenshot({
+        path: screenshots + "/" + f + ".png",
+        fullPage: true,
+        animations: "disabled",
+      });
+    stage = "real login";
+    await page.goto(ui);
+    await button("English").click();
+    await heading("Email login").waitFor();
+    await page.getByLabel(/^Email/).fill(email);
+    await page.getByLabel(/^Password/).fill(password);
+    await button("Sign in").click();
+    await button(name).click();
+    await page.getByRole("link", { name, exact: true }).waitFor();
+    for (const path of ["", "parties", "bills"]) {
+      await page.goto(ui + "/" + path);
+      await button("Business actions").click();
+      await page
+        .getByRole("dialog")
+        .getByRole("link", { name: "Add Sale" })
+        .waitFor();
+    }
+    await snap("01-quick-actions-mobile");
+    const entry = async (kind) => {
+      stage = kind;
+      await page.goto(ui + "/transactions/new/" + kind);
+    };
+    const review = async () => {
+      await button("Review transaction").click();
+      await heading("Review transaction").waitFor();
+    };
+    const post = async () => {
+      await button("Confirm and post").click();
+      await heading("Transaction posted").waitFor();
+    };
+    const date = (d) => input("Business date").fill("2026-01-" + d);
+    const party = (role, id) => input(role).selectOption(id);
+    const line = async (n, id) =>
+      page
+        .getByRole("group", { name: "Item line " + n, exact: true })
+        .getByLabel("Item", { exact: true })
+        .selectOption(id);
+    for (const [kind, role, id] of [
+      ["opening-customer", "Customer", c],
+      ["opening-supplier", "Supplier", s],
+    ]) {
+      await entry(kind);
+      await party(role, id);
+      await date("11");
+      await input("Opening balance (₹)").fill("500");
+      await snap(kind + "-mobile");
+      await review();
+      await post();
+    }
+    await entry("purchase");
+    await party("Supplier", s);
+    await date("12");
+    await line(1, item);
+    await button("+ Add item line").click();
+    await line(2, item2);
+    await snap("02-purchase-mobile");
+    await review();
+    await post();
+    await entry("sale");
+    await party("Customer", c);
+    await date("13");
+    await line(1, item);
+    await input("Fully paid").check();
+    await snap("03-item-sale-mobile");
+    await review();
+    await snap("04-review-mobile");
+    await post();
+    await snap("05-success-mobile");
+    for (const [d, value] of [
+      ["14", "0"],
+      ["15", "25"],
+    ]) {
+      await entry("sale");
+      await party("Customer", c);
+      await date(d);
+      await button("Amount only").click();
+      await input("Amount (₹)").fill("100");
+      await input("Paid amount (₹)").fill(value);
+      await snap("amount-sale-mobile");
+      await review();
+      await post();
+    }
+    await entry("sale");
+    await party("Customer", c);
+    await date("15");
+    await line(1, item);
+    await input("Quantity").fill("999");
+    await button("Review transaction").click();
+    await page.getByText(/make stock negative/).waitFor();
+    await entry("collection");
+    await party("Customer", c);
+    await date("16");
+    await input("Amount (₹)").fill("25");
+    await snap("06-collection-mobile");
+    await review();
+    await post();
+    await entry("payment");
+    await party("Supplier", s);
+    await date("17");
+    await input("Amount (₹)").fill("50");
+    await input("Payment allocation").selectOption("manual");
+    await page
+      .getByLabel(/^Allocate/)
+      .first()
+      .fill("50");
+    await snap("07-supplier-payment-mobile");
+    await review();
+    await post();
+    await entry("collection");
+    await party("Customer", c);
+    await date("18");
+    await input("Amount (₹)").fill("1000");
+    await review();
+    await button("Review excess as an advance").click();
+    await button("Confirm and post").waitFor();
+    await snap("08-advance-review-mobile");
+    await post();
+    await direct({
+      kind: "sale",
+      business_date: "2026-01-19",
+      party_id: c,
+      amount_paise: 3000,
+      paid_paise: 0,
+    });
+    await entry("apply_advance");
+    await input("Party").selectOption(c);
+    await date("20");
+    await input("Amount (₹)").fill("20");
+    await input("Advance receipt").selectOption({ index: 1 });
+    await snap("09-use-advance-mobile");
+    await review();
+    await page.getByText(/does not move money again/).waitFor();
+    await post();
+    await entry("collection");
+    await party("Customer", c);
+    await date("21");
+    await input("Amount (₹)").fill("8");
+    await review();
+    await direct({
+      kind: "collection",
+      business_date: "2026-01-21",
+      party_id: c,
+      amount_paise: 800,
+      payment_method: "cash",
+    });
+    await button("Confirm and post").click();
+    await page.getByText(/Details changed/).waitFor();
+    await heading("Review transaction").waitFor();
+    await button("Review excess as an advance").click();
+    await button("Confirm and post").waitFor();
+    let calls = [];
+    await page.route(
+      "**/rest/v1/rpc/post_financial_transaction",
+      async (route) => {
+        calls.push(route.request().postDataJSON());
+        if (calls.length === 1) {
+          const response = await route.fetch();
+          assert.equal(response.status(), 200);
+          await route.abort();
+        } else await route.continue();
+      },
+    );
+    await button("Confirm and post").evaluate((el) => {
+      el.click();
+      el.click();
+    });
+    await heading("Pending submission").waitFor();
+    assert.equal(calls.length, 1);
+    await page.reload();
+    await heading("Pending submission").waitFor();
+    await button("Retry same submission").click();
+    await heading("Transaction posted").waitFor();
+    assert.deepEqual(calls[0], calls[1]);
+    await page.unroute("**/rest/v1/rpc/post_financial_transaction");
+    await page.getByRole("link", { name: "View bill" }).click();
+    await heading("Bill details").waitFor();
+    await page.getByText(/Test Customer/).waitFor();
+    await snap("10-bill-details-mobile");
+    const details = page.url();
+    stage = "bills filters, responsive and shop switching";
+    await page.getByRole("link", { name: "Bills", exact: true }).click();
+    await input("Search customer or supplier").fill("Test Supplier");
+    await input("Transaction type").selectOption("purchase");
+    await input("Date range").selectOption("custom");
+    await input("From date").fill("2026-01-12");
+    await input("To date").fill("2026-01-12");
+    await page
+      .getByText(/· Test Supplier/)
+      .first()
+      .waitFor();
+    await snap("11-bills-mobile");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await snap("12-bills-desktop");
+    await page.goto(details);
+    await heading("Bill details").waitFor();
+    await snap("13-bill-details-desktop");
+    await page.goto(ui + "/transactions/new/sale");
+    await party("Customer", c);
+    await line(1, item);
+    await snap("14-sale-desktop");
+    await page.getByRole("button", { name: "தமிழ்", exact: true }).click();
+    await heading("விற்பனை சேர்க்க").waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await snap("15-sale-tamil-mobile");
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "Horizontal overflow at " + width,
+      );
+    }
+    await button("English").click();
+    await page.getByRole("link", { name, exact: true }).click();
+    await button(secondName).click();
+    await page.goto(details);
+    await page
+      .getByText(
+        /Could not load records/,
+      )
+      .waitFor();
+    const lock = await call(
+      "/rest/v1/parties?id=eq." + c,
+      { name: "Blocked" },
+      "PATCH",
+      400,
+    );
+    assert.equal(lock.code, "23514");
+    const unit = await call(
+      "/rest/v1/items?id=eq." + item,
+      { unit: "Box" },
+      "PATCH",
+      400,
+    );
+    assert.equal(unit.code, "23514");
+    await call(
+      "/rest/v1/financial_activity?business_id=eq." + second,
+      undefined,
+      "GET",
+      200,
+    ).then((rows) => assert.deepEqual(rows, []));
+    token = (
+      await call("/auth/v1/token?grant_type=password", {
+        email: secondEmail,
+        password: secondPassword,
+      })
+    ).access_token;
+    await call("/rest/v1/financial_activity?business_id=eq." + shop).then(
+      (rows) => assert.deepEqual(rows, []),
+    );
+    await rpc(
+      "preview_financial_transaction",
+      { p_business: shop, p_payload: calls[1].p_payload },
+      [401, 403],
+    );
+    await rpc("post_financial_transaction", calls[1], [401, 403]);
+    console.log(
+      "PASS: local browser financial entry and posting, cash/credit/partial, multiple lines, opening balances, FIFO/manual, advance receipt/use, negative stock, stale quote, duplicate and lost-response retry, Bills filters, responsive Tamil, shop switching, party and item locks.",
+    );
+  } catch (e) {
+    console.error("At " + stage + " " + e.message);
+    if (page)
+      console.error(
+        (
+          await page
+            .locator("body")
+            .innerText()
+            .catch(() => "")
+        ).slice(0, 1700),
+      );
+    process.exitCode = 1;
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error("At " + stage + " " + e.message);
+  process.exitCode = 1;
+});

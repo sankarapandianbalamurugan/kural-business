@@ -1,0 +1,252 @@
+import { useCallback, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Card, Field } from "../../components/ui";
+import { useBusiness } from "../businesses/context";
+import { RecordsState, Search } from "../catalog/shared";
+import { useRecords } from "../catalog/useRecords";
+import { useFinanceCopy } from "./copy";
+import {
+  dateRange,
+  periods,
+  type Activity,
+  type Period,
+  type TransactionKind,
+} from "./model";
+import type { FinanceService } from "./service";
+import {
+  ActivityHeading,
+  BillsLink,
+  FinancialLines,
+  Money,
+  Summary,
+} from "./shared";
+
+const kinds: TransactionKind[] = [
+  "sale",
+  "purchase",
+  "collection",
+  "payment",
+  "opening_balance",
+  "opening_stock",
+  "apply_advance",
+  "expense",
+  "reversal",
+];
+
+function BillAmounts({ bill }: { bill: Activity }) {
+  const { label } = useFinanceCopy();
+  return (
+    <Summary
+      rows={[
+        [label("total"), <Money value={bill.total_paise} />],
+        [label("paidAmount"), <Money value={bill.paid_paise} />],
+        [
+          label("pending"),
+          bill.outstanding_paise !== null ? (
+            <Money value={bill.outstanding_paise} />
+          ) : bill.kind === "sale" && bill.status === "paid" ? (
+            <Money value={0} />
+          ) : (
+            "—"
+          ),
+        ],
+      ]}
+    />
+  );
+}
+
+export function BillsPage({ service }: { service: FinanceService }) {
+  const { label, t } = useFinanceCopy();
+  const { activeBusiness } = useBusiness();
+  const business = activeBusiness?.id ?? "";
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<TransactionKind | "">("");
+  const [period, setPeriod] = useState<Period>("all");
+  const [custom, setCustom] = useState({ from: "", to: "" });
+  const { from, to } = period === "custom" ? custom : dateRange(period);
+  const invalid = period === "custom" && (!from || !to || from > to);
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      invalid
+        ? Promise.resolve([])
+        : service.bills(business, { kind, from, to }, signal),
+    [business, kind, from, to, invalid, service],
+  );
+  const records = useRecords(load);
+  const bills = records.rows.filter(
+    (row) =>
+      row.party_name?.toLowerCase().includes(search.trim().toLowerCase()) ||
+      !search.trim(),
+  );
+  return (
+    <section className="finance-page">
+      <h1>{label("bills")}</h1>
+      <Search
+        value={search}
+        change={setSearch}
+        label={label("searchBills")}
+        clear={t.close}
+      />
+      <Card>
+        <div className="finance-grid">
+          <label className="field">
+            {label("type")}
+            <select
+              aria-label={label("type")}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as TransactionKind | "")}
+            >
+              <option value="">{label("allTypes")}</option>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {label(k)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            {label("period")}
+            <select
+              aria-label={label("period")}
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as Period)}
+            >
+              {periods.map((value) => (
+                <option key={value} value={value}>
+                  {label(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {period === "custom" && (
+          <div className="finance-grid">
+            <Field
+              label={label("from")}
+              type="date"
+              value={from}
+              onChange={(e) => setCustom({ ...custom, from: e.target.value })}
+            />
+            <Field
+              label={label("to")}
+              type="date"
+              value={to}
+              onChange={(e) => setCustom({ ...custom, to: e.target.value })}
+            />
+          </div>
+        )}
+      </Card>
+      {invalid ? (
+        <p role="alert">{label("badRange")}</p>
+      ) : (
+        <>
+          <RecordsState status={records.status} retry={records.reload} />
+          {records.status === "ready" &&
+            (bills.length ? (
+              <ul className="finance-bills">
+                {bills.map((bill) => (
+                  <li key={bill.id}>
+                    <Card>
+                      <div className="finance-bill-heading">
+                        <Link to={`/bills/${bill.id}`}>
+                          <ActivityHeading row={bill} />
+                        </Link>
+                        <span
+                          className={`finance-tag finance-tag--${bill.status}`}
+                        >
+                          {label(bill.status)}
+                        </span>
+                      </div>
+                      <BillAmounts bill={bill} />
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Card>
+                <p>{label("noBills")}</p>
+              </Card>
+            ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function BillDetails({ service }: { service: FinanceService }) {
+  const { label } = useFinanceCopy();
+  const { activeBusiness } = useBusiness();
+  const business = activeBusiness?.id ?? "";
+  const { id = "" } = useParams();
+  const load = useCallback(
+    async (signal: AbortSignal) => [await service.detail(business, id, signal)],
+    [business, id, service],
+  );
+  const records = useRecords(load);
+  const data = records.rows[0];
+  return (
+    <section className="finance-page">
+      <h1>{label("billDetails")}</h1>
+      <RecordsState status={records.status} retry={records.reload} />
+      {records.status === "ready" && data && (
+        <Card>
+          <div className="finance-bill-heading">
+            <div>
+              <ActivityHeading row={data.transaction} />
+            </div>
+            <span
+              className={`finance-tag finance-tag--${data.transaction.status}`}
+            >
+              {label(data.transaction.status)}
+            </span>
+          </div>
+          <BillAmounts bill={data.transaction} />
+          <Summary
+            rows={[
+              [
+                label("method"),
+                data.transaction.payment_method
+                  ? label(
+                      data.transaction.payment_method as
+                        "cash" | "upi" | "bank" | "card" | "other",
+                    )
+                  : "—",
+              ],
+              [
+                label("netCash"),
+                <Money value={data.transaction.cash_delta_paise} />,
+              ],
+            ]}
+          />
+          {data.transaction.note && (
+            <p>
+              {label("note")}: {data.transaction.note}
+            </p>
+          )}
+          <FinancialLines lines={data.lines} />
+          {data.allocations.length > 0 && (
+            <>
+              <h2>{label("allocation")}</h2>
+              <ul className="finance-allocations">
+                {data.allocations.map((a) => (
+                  <li key={a.bill_id}>
+                    <Link to={`/bills/${a.bill_id}`}>
+                      {label("billDetails")}
+                    </Link>
+                    <Money value={a.delta_paise} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {data.transaction.reverses_id && (
+            <Link to={`/bills/${data.transaction.reverses_id}`}>
+              {label("viewBill")}
+            </Link>
+          )}
+        </Card>
+      )}
+      <BillsLink />
+    </section>
+  );
+}

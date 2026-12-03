@@ -1,3 +1,5 @@
+import { BillsPage, BillDetails } from "../features/finance/Bills";
+import { TransactionPage } from "../features/finance/Transaction";
 import { PartiesPage } from "../features/catalog/Parties";
 import { ItemsPage } from "../features/catalog/Items";
 import {
@@ -99,13 +101,21 @@ export function App({
           <Route path="/businesses" element={<BusinessSelection />} />
           <Route path="/logout" element={<LogoutRoute />} />
           <Route element={<RequireBusiness />}>
-            <Route element={<WorkspaceShell />}>
+            <Route
+              element={
+                <WorkspaceShell
+                  finance={Boolean(services?.finance && services.catalog)}
+                />
+              }
+            >
               {sections.map((section) => (
                 <Route
                   key={section.key}
                   path={section.path}
                   element={
-                    services?.catalog && section.key === "parties" ? (
+                    services?.finance && section.key === "bills" ? (
+                      <BillsPage service={services.finance} />
+                    ) : services?.catalog && section.key === "parties" ? (
                       <PartiesPage service={services.catalog} />
                     ) : services?.catalog && section.key === "items" ? (
                       <ItemsPage service={services.catalog} />
@@ -115,6 +125,23 @@ export function App({
                   }
                 />
               ))}
+              {services?.finance && (
+                <Route
+                  path="/bills/:id"
+                  element={<BillDetails service={services.finance} />}
+                />
+              )}
+              {services?.finance && services.catalog && (
+                <Route
+                  path="/transactions/new/:kind"
+                  element={
+                    <TransactionPage
+                      service={services.finance}
+                      catalog={services.catalog}
+                    />
+                  }
+                />
+              )}
             </Route>
           </Route>
         </Route>
