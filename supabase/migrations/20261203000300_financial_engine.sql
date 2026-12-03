@@ -1,0 +1,664 @@
+begin;
+
+-- These composite keys make tenant consistency a database invariant.
+alter table public.parties add constraint parties_business_id_id_key unique (business_id, id);
+alter table public.items add constraint items_business_id_id_key unique (business_id, id);
+
+create table public.financial_transactions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id),
+  posting_number bigint not null check (posting_number > 0),
+  kind text not null check (kind in ('sale','purchase','collection','payment','opening_balance','opening_stock','expense','apply_advance','reversal')),
+  business_date date not null,
+  party_id uuid,
+  total_paise bigint not null check (total_paise between 0 and 1000000000000),
+  paid_paise bigint not null check (paid_paise between 0 and total_paise),
+  cash_delta_paise bigint not null check (cash_delta_paise between -1000000000000 and 1000000000000),
+  payment_method text check (payment_method in ('cash','upi','bank','card','other')),
+  expense_category text check (expense_category in ('rent','electricity','transport','salary','maintenance','other')),
+  note text check (char_length(note) <= 500),
+  reverses_id uuid,
+  advance_source_id uuid,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default statement_timestamp(),
+  unique (business_id, id),
+  unique (business_id, posting_number),
+  unique (business_id, reverses_id),
+  foreign key (business_id, party_id) references public.parties(business_id, id),
+  foreign key (business_id, reverses_id) references public.financial_transactions(business_id, id),
+  foreign key (business_id, advance_source_id) references public.financial_transactions(business_id, id),
+  check ((kind = 'reversal') = (reverses_id is not null)),
+  check ((kind = 'apply_advance') = (advance_source_id is not null))
+);
+create index financial_transactions_order on public.financial_transactions(business_id, business_date, posting_number);
+create index financial_transactions_party on public.financial_transactions(business_id, party_id, business_date);
+create index financial_transactions_advance on public.financial_transactions(business_id, advance_source_id)
+  where advance_source_id is not null;
+
+create table public.financial_lines (
+  business_id uuid not null,
+  transaction_id uuid not null,
+  line_number smallint not null check (line_number between 1 and 100),
+  item_id uuid not null,
+  item_name text not null,
+  unit text not null,
+  quantity_thousandths bigint not null check (quantity_thousandths between 1 and 1000000000),
+  unit_paise bigint not null check (unit_paise between 0 and 1000000000000),
+  tax_mode text not null check (tax_mode in ('inclusive','exclusive')),
+  tax_bps integer not null check (tax_bps between 0 and 10000),
+  discount_mode text not null check (discount_mode in ('fixed','percent')),
+  discount_value bigint not null check (discount_value >= 0),
+  discount_paise bigint not null check (discount_paise between 0 and 1000000000000),
+  tax_paise bigint not null check (tax_paise between 0 and total_paise),
+  total_paise bigint not null check (total_paise between 0 and 1000000000000),
+  primary key (business_id, transaction_id, line_number),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id),
+  foreign key (business_id, item_id) references public.items(business_id, id)
+);
+
+create table public.financial_party_entries (
+  business_id uuid not null,
+  transaction_id uuid not null,
+  party_id uuid not null,
+  due_delta_paise bigint not null check (due_delta_paise between -1000000000000 and 1000000000000),
+  advance_delta_paise bigint not null check (advance_delta_paise between -1000000000000 and 1000000000000),
+  primary key (business_id, transaction_id),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id),
+  foreign key (business_id, party_id) references public.parties(business_id, id)
+);
+create index financial_entries_party on public.financial_party_entries(business_id, party_id);
+
+create table public.financial_allocations (
+  business_id uuid not null,
+  transaction_id uuid not null,
+  bill_id uuid not null,
+  delta_paise bigint not null check (delta_paise between -1000000000000 and 1000000000000 and delta_paise <> 0),
+  primary key (business_id, transaction_id, bill_id),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id),
+  foreign key (business_id, bill_id) references public.financial_transactions(business_id, id),
+  check (transaction_id <> bill_id)
+);
+create index financial_allocations_bill on public.financial_allocations(business_id, bill_id);
+
+create table public.financial_stock_movements (
+  business_id uuid not null,
+  transaction_id uuid not null,
+  item_id uuid not null,
+  delta_thousandths bigint not null check (
+    delta_thousandths between -100000000000 and 100000000000 and delta_thousandths <> 0
+  ),
+  primary key (business_id, transaction_id, item_id),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id),
+  foreign key (business_id, item_id) references public.items(business_id, id)
+);
+create index financial_stock_item on public.financial_stock_movements(business_id, item_id);
+
+create table public.financial_audit_events (
+  business_id uuid not null,
+  transaction_id uuid not null,
+  actor_id uuid not null references auth.users(id),
+  action text not null check (action in ('post','reverse')),
+  occurred_at timestamptz not null default statement_timestamp(),
+  primary key (business_id, transaction_id),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id)
+);
+
+-- Internal writer state. Updating the counter both serializes postings and
+-- forces serialization failures for stale repeatable-read writers.
+create table kural_private.financial_counters (
+  business_id uuid primary key references public.businesses(id),
+  last_number bigint not null check (last_number > 0)
+);
+create table kural_private.financial_requests (
+  business_id uuid not null,
+  request_id uuid not null,
+  transaction_id uuid not null,
+  fingerprint bytea not null,
+  actor_id uuid not null references auth.users(id),
+  primary key (business_id, request_id),
+  unique (business_id, transaction_id),
+  foreign key (business_id, transaction_id) references public.financial_transactions(business_id, id)
+);
+
+create function kural_private.financial_immutable() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'Posted financial records are immutable' using errcode = '42501';
+end;
+$$;
+
+do $$
+declare
+  target text;
+begin
+  foreach target in array array['financial_transactions','financial_lines','financial_party_entries',
+    'financial_allocations','financial_stock_movements','financial_audit_events']
+  loop
+    execute format('alter table public.%I enable row level security', target);
+    execute format('revoke all on public.%I from public, anon, authenticated, service_role', target);
+    execute format('grant select on public.%I to authenticated', target);
+    execute format('create policy financial_member_read on public.%1$I for select to authenticated using (
+      exists (select 1 from public.business_members m where m.business_id = %1$I.business_id
+        and m.user_id = (select auth.uid()) and m.active))', target);
+    execute format('create trigger financial_immutable before update or delete or truncate on public.%I
+      for each statement execute function kural_private.financial_immutable()', target);
+  end loop;
+end;
+$$;
+
+create view public.financial_bill_balances with (security_invoker = true) as
+select t.business_id, t.id as bill_id, t.party_id, t.business_date, t.posting_number,
+       t.total_paise, t.paid_paise,
+       coalesce(a.allocated_paise, 0) as allocated_paise,
+       t.total_paise - t.paid_paise - coalesce(a.allocated_paise, 0) as outstanding_paise
+from public.financial_transactions t
+left join (
+  select business_id, bill_id, sum(delta_paise) as allocated_paise
+  from public.financial_allocations group by business_id, bill_id
+) a on a.business_id = t.business_id and a.bill_id = t.id
+where t.kind in ('sale','purchase','opening_balance') and t.party_id is not null
+  and not exists (select 1 from public.financial_transactions r where r.business_id = t.business_id and r.reverses_id = t.id);
+
+create view public.financial_party_balances with (security_invoker = true) as
+select business_id, party_id, sum(due_delta_paise) as due_paise, sum(advance_delta_paise) as advance_paise
+from public.financial_party_entries group by business_id, party_id;
+
+create view public.financial_inventory_balances with (security_invoker = true) as
+select business_id, item_id, sum(delta_thousandths) as quantity_thousandths
+from public.financial_stock_movements group by business_id, item_id;
+
+revoke all on public.financial_bill_balances, public.financial_party_balances, public.financial_inventory_balances
+  from public, anon, authenticated, service_role;
+grant select on public.financial_bill_balances, public.financial_party_balances, public.financial_inventory_balances to authenticated;
+revoke all on kural_private.financial_counters, kural_private.financial_requests from public, anon, authenticated, service_role;
+
+-- Accept only bounded integer strings/numbers. Reject missing, fractional,
+-- negative and oversized values before casting to bigint.
+create function kural_private.financial_uint(p_value text, p_max bigint, p_min bigint default 0)
+returns bigint language plpgsql immutable set search_path = '' as $$
+declare
+  v_value bigint;
+begin
+  if p_value is null or p_value !~ '^(0|[1-9][0-9]{0,12})$' then
+    raise exception 'Invalid financial integer' using errcode = '22023';
+  end if;
+  v_value := p_value::bigint;
+  if v_value < p_min or v_value > p_max then
+    raise exception 'Financial value outside supported bounds' using errcode = '22023';
+  end if;
+  return v_value;
+end;
+$$;
+
+create function kural_private.financial_result(p_business uuid, p_id uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'id', id, 'reference', 'KB-' || posting_number::text,
+    'kind', kind, 'business_date', business_date,
+    'total_paise', total_paise::text, 'paid_paise', paid_paise::text,
+    'cash_delta_paise', cash_delta_paise::text
+  ) from public.financial_transactions where business_id = p_business and id = p_id
+$$;
+
+-- Reject any stock history with a negative prefix or a balance over the bound.
+create function kural_private.financial_check_stock(p_business uuid, p_transaction uuid)
+returns void language plpgsql set search_path = '' as $$
+begin
+  if exists (
+    select 1 from (
+      select sum(m.delta_thousandths) over (
+        partition by m.item_id order by t.business_date, t.posting_number
+        rows between unbounded preceding and current row
+      ) as balance
+      from public.financial_stock_movements m
+      join public.financial_transactions t on t.business_id = m.business_id and t.id = m.transaction_id
+      where m.business_id = p_business and m.item_id in (
+        select item_id from public.financial_stock_movements
+        where business_id = p_business and transaction_id = p_transaction
+      )
+    ) history where balance < 0 or balance > 1000000000000000
+  ) then
+    raise exception 'Invalid historical stock balance' using errcode = '23514';
+  end if;
+end;
+$$;
+
+-- The smallest room left from the requested date onwards. Keeping earlier
+-- allocations intact prevents a backdated payment from displacing payments
+-- that were already posted later.
+create function kural_private.financial_bill_room(p_business uuid, p_bill uuid, p_date date)
+returns bigint language sql stable set search_path = '' as $$
+  with history as (
+    select tx.business_date, tx.posting_number, sum(a.delta_paise) over (
+      order by tx.business_date, tx.posting_number rows between unbounded preceding and current row
+    ) as running
+    from public.financial_allocations a join public.financial_transactions tx
+      on tx.business_id = a.business_id and tx.id = a.transaction_id
+    where a.business_id = p_business and a.bill_id = p_bill
+  )
+  select (t.total_paise - t.paid_paise - greatest(
+    coalesce((select running from history where business_date <= p_date order by business_date desc, posting_number desc limit 1), 0),
+    coalesce((select max(running) from history where business_date > p_date), 0)
+  ))::bigint
+  from public.financial_transactions t
+  where t.business_id = p_business and t.id = p_bill
+$$;
+
+create function kural_private.financial_advance_room(p_business uuid, p_source uuid, p_date date)
+returns bigint language sql stable set search_path = '' as $$
+  with history as (
+    select t.business_date, t.posting_number, sum(-e.advance_delta_paise) over (
+      order by t.business_date, t.posting_number rows between unbounded preceding and current row
+    ) as used
+    from public.financial_party_entries e join public.financial_transactions t
+      on t.business_id = e.business_id and t.id = e.transaction_id
+    left join public.financial_transactions original
+      on original.business_id = t.business_id and original.id = t.reverses_id
+    where t.business_id = p_business and coalesce(t.advance_source_id, original.advance_source_id) = p_source
+  )
+  select (source.advance_delta_paise - greatest(
+    coalesce((select used from history where business_date <= p_date order by business_date desc, posting_number desc limit 1), 0),
+    coalesce((select max(used) from history where business_date > p_date), 0)
+  ))::bigint
+  from public.financial_party_entries source
+  where source.business_id = p_business and source.transaction_id = p_source
+$$;
+
+create function public.post_financial_transaction(p_business uuid, p_request uuid, p_payload jsonb)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_actor uuid := auth.uid();
+  v_fingerprint bytea;
+  v_request kural_private.financial_requests%rowtype;
+  v_party public.parties%rowtype;
+  v_item public.items%rowtype;
+  v_original public.financial_transactions%rowtype;
+  v_id uuid;
+  v_party_id uuid;
+  v_source_id uuid;
+  v_number bigint;
+  v_kind text;
+  v_date date;
+  v_note text;
+  v_method text;
+  v_category text;
+  v_allowed text[];
+  v_total bigint := 0;
+  v_paid bigint := 0;
+  v_cash bigint := 0;
+  v_due bigint := 0;
+  v_advance bigint := 0;
+  v_remaining bigint;
+  v_allocations jsonb := '{}'::jsonb;
+  v_line jsonb;
+  v_lines jsonb := '[]'::jsonb;
+  v_quantity bigint;
+  v_unit_paise bigint;
+  v_tax_bps bigint;
+  v_discount_value bigint;
+  v_discount_mode text;
+  v_tax_mode text;
+  v_unit_discount bigint;
+  v_gross bigint;
+  v_line_total bigint;
+  v_line_tax bigint;
+  v_line_discount bigint;
+  v_bill record;
+  v_bill_id uuid;
+  v_allocation bigint;
+  v_input jsonb;
+begin
+  if v_actor is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  -- A revocation/role change takes a conflicting row lock. It either takes
+  -- effect before authorization, or waits until this posting commits.
+  perform 1 from public.business_members
+    where business_id = p_business and user_id = v_actor and active and role in ('owner','manager')
+    for share;
+  if not found then
+    raise exception 'Active owner or manager required' using errcode = '42501';
+  end if;
+  if p_request is null or jsonb_typeof(p_payload) is distinct from 'object'
+     or octet_length(p_payload::text) > 65536 then
+    raise exception 'Invalid posting request' using errcode = '22023';
+  end if;
+
+  v_fingerprint := sha256(convert_to(p_payload::text, 'UTF8'));
+  insert into kural_private.financial_counters(business_id, last_number) values (p_business, 1)
+  on conflict (business_id) do update set last_number = financial_counters.last_number + 1
+  returning last_number into v_number;
+
+  select * into v_request from kural_private.financial_requests
+    where business_id = p_business and request_id = p_request;
+  if found then
+    if v_request.fingerprint <> v_fingerprint or v_request.actor_id <> v_actor then
+      raise exception 'Posting request already used by a different input or actor' using errcode = '22023';
+    end if;
+    return kural_private.financial_result(p_business, v_request.transaction_id);
+  end if;
+
+  v_kind := p_payload->>'kind';
+  v_allowed := case v_kind
+    when 'sale' then array['party_id','lines','amount_paise','paid_paise','payment_method','expected_total_paise']
+    when 'purchase' then array['party_id','lines','paid_paise','payment_method','expected_total_paise']
+    when 'collection' then array['party_id','amount_paise','payment_method','allocations','allow_advance']
+    when 'payment' then array['party_id','amount_paise','payment_method','allocations','allow_advance']
+    when 'apply_advance' then array['party_id','advance_source_id','amount_paise','allocations']
+    when 'opening_balance' then array['party_id','amount_paise']
+    when 'opening_stock' then array['lines']
+    when 'expense' then array['amount_paise','payment_method','category']
+    when 'reversal' then array['transaction_id']
+  end;
+  if v_allowed is null or exists (
+    select 1 from jsonb_object_keys(p_payload) as k
+    where not (k = any(v_allowed || array['kind','business_date','note']))
+  ) then raise exception 'Unexpected posting fields' using errcode = '22023'; end if;
+
+  if p_payload->>'business_date' is null or (p_payload->>'business_date') !~ '^\d{4}-\d{2}-\d{2}$' then
+    raise exception 'Invalid business date' using errcode = '22023';
+  end if;
+  v_date := (p_payload->>'business_date')::date;
+  if v_date > (statement_timestamp() at time zone 'Asia/Kolkata')::date then
+    raise exception 'Future posting date' using errcode = '22023';
+  end if;
+  if p_payload ? 'note' and jsonb_typeof(p_payload->'note') not in ('string','null') then
+    raise exception 'Invalid note' using errcode = '22023';
+  end if;
+  v_note := nullif(btrim(p_payload->>'note'), '');
+  if char_length(v_note) > 500 then raise exception 'Note is too long' using errcode = '22023'; end if;
+  v_method := p_payload->>'payment_method';
+  if v_method is not null and v_method not in ('cash','upi','bank','card','other') then
+    raise exception 'Invalid payment method' using errcode = '22023';
+  end if;
+
+  v_party_id := (p_payload->>'party_id')::uuid;
+  if v_party_id is not null then
+    select * into v_party from public.parties where business_id = p_business and id = v_party_id for update;
+    if not found or v_party.archived then raise exception 'Active party required' using errcode = '22023'; end if;
+  end if;
+  if (v_kind in ('purchase','collection','payment','opening_balance','apply_advance') and v_party_id is null)
+     or (v_party_id is not null and v_kind in ('sale','collection') and v_party.kind <> 'customer')
+     or (v_party_id is not null and v_kind in ('purchase','payment') and v_party.kind <> 'supplier') then
+    raise exception 'Invalid party for transaction' using errcode = '22023';
+  end if;
+
+  if v_kind = 'reversal' then
+    select * into v_original from public.financial_transactions
+      where business_id = p_business and id = (p_payload->>'transaction_id')::uuid;
+    if not found or v_original.kind = 'reversal' or v_note is null or v_date < v_original.business_date then
+      raise exception 'Original transaction, valid date and reason required' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.financial_transactions where business_id = p_business and reverses_id = v_original.id) then
+      raise exception 'Transaction already reversed' using errcode = '23514';
+    end if;
+    -- A bill or funding receipt cannot be reversed before all its dependent
+    -- allocations have been reversed. Later-dated reversal is not sufficient.
+    if exists (
+      select 1
+      from public.financial_transactions dependent
+      where dependent.business_id = p_business
+        and (dependent.advance_source_id = v_original.id or exists (
+          select 1 from public.financial_allocations a
+          where a.business_id = p_business and a.bill_id = v_original.id
+            and a.transaction_id = dependent.id and a.delta_paise > 0
+        ))
+        and not exists (
+          select 1 from public.financial_transactions r
+          where r.business_id = p_business and r.reverses_id = dependent.id and r.business_date <= v_date
+        )
+    ) then raise exception 'Reverse dependent allocations first' using errcode = '23514'; end if;
+    v_party_id := v_original.party_id;
+    v_total := v_original.total_paise;
+    v_paid := v_original.paid_paise;
+    v_cash := -v_original.cash_delta_paise;
+    v_method := v_original.payment_method;
+  elsif v_kind in ('sale','purchase','opening_stock') then
+    if v_kind = 'sale' and p_payload ? 'amount_paise' then
+      if p_payload ? 'lines' then raise exception 'Choose amount or item lines' using errcode = '22023'; end if;
+      v_total := kural_private.financial_uint(p_payload->>'amount_paise', 1000000000000, 1);
+    else
+      if jsonb_typeof(p_payload->'lines') is distinct from 'array' then
+        raise exception 'Item lines required' using errcode = '22023';
+      end if;
+      if jsonb_array_length(p_payload->'lines') not between 1 and 100
+         or (v_kind = 'opening_stock' and jsonb_array_length(p_payload->'lines') <> 1) then
+        raise exception 'Invalid line count' using errcode = '22023';
+      end if;
+      for v_line in select value from jsonb_array_elements(p_payload->'lines') loop
+        if jsonb_typeof(v_line) <> 'object' then raise exception 'Invalid stock line' using errcode = '22023'; end if;
+        if exists (
+          select 1 from jsonb_object_keys(v_line) as k
+          where not (k = any(case when v_kind = 'opening_stock'
+            then array['item_id','quantity_thousandths','unit_paise']
+            else array['item_id','quantity_thousandths','unit_paise','tax_mode','tax_bps','discount_mode','discount_value'] end))
+        ) then raise exception 'Unexpected item line fields' using errcode = '22023'; end if;
+        select * into v_item from public.items where business_id = p_business and id = (v_line->>'item_id')::uuid for share;
+        if not found then raise exception 'Invalid item for business' using errcode = '22023'; end if;
+        v_quantity := kural_private.financial_uint(v_line->>'quantity_thousandths', 1000000000, 1);
+        v_unit_paise := kural_private.financial_uint(v_line->>'unit_paise', 1000000000000);
+        v_tax_mode := coalesce(v_line->>'tax_mode', 'inclusive');
+        v_discount_mode := coalesce(v_line->>'discount_mode', 'fixed');
+        v_tax_bps := kural_private.financial_uint(coalesce(v_line->>'tax_bps','0'), 10000);
+        if v_tax_mode not in ('inclusive','exclusive') or v_discount_mode not in ('fixed','percent') then
+          raise exception 'Invalid pricing mode' using errcode = '22023';
+        end if;
+        v_discount_value := kural_private.financial_uint(coalesce(v_line->>'discount_value','0'),
+          case when v_discount_mode = 'fixed' then v_unit_paise else 10000 end);
+        v_unit_discount := case when v_discount_mode = 'fixed' then v_discount_value
+          else round(v_unit_paise::numeric * v_discount_value / 10000)::bigint end;
+        v_gross := v_unit_paise - v_unit_discount;
+        if v_tax_mode = 'exclusive' then v_gross := round(v_gross::numeric * (10000 + v_tax_bps) / 10000)::bigint; end if;
+        -- Numeric intermediates avoid overflow even for the largest allowed operands.
+        if round(v_gross::numeric * v_quantity / 1000) > 1000000000000 then
+          raise exception 'Line total exceeds supported limit' using errcode = '22023';
+        end if;
+        v_line_total := round(v_gross::numeric * v_quantity / 1000)::bigint;
+        v_line_tax := case when v_tax_mode = 'inclusive'
+          then round(v_line_total::numeric * v_tax_bps / (10000 + v_tax_bps))::bigint
+          else v_line_total - round((v_unit_paise - v_unit_discount)::numeric * v_quantity / 1000)::bigint end;
+        v_line_discount := round(v_unit_discount::numeric * v_quantity / 1000)::bigint;
+        if v_line_discount > 1000000000000 then
+          raise exception 'Line discount exceeds supported limit' using errcode = '22023';
+        end if;
+        if v_kind <> 'opening_stock' and v_line_total = 0 then
+          raise exception 'Trade item line must have a positive total' using errcode = '22023';
+        end if;
+
+        if v_kind = 'opening_stock' and exists (
+          select 1 from public.financial_stock_movements m
+          join public.financial_transactions t on t.business_id = m.business_id and t.id = m.transaction_id
+          left join public.financial_transactions original on original.business_id = t.business_id and original.id = t.reverses_id
+          where m.business_id = p_business and m.item_id = v_item.id
+            and (coalesce(original.kind, t.kind) <> 'opening_stock'
+              or t.business_date > v_date
+              or (t.kind = 'opening_stock' and not exists (
+                select 1 from public.financial_transactions r
+                where r.business_id = p_business and r.reverses_id = t.id and r.business_date <= v_date
+              )))
+        ) then raise exception 'Opening stock must precede trading and cannot be duplicated' using errcode = '23514'; end if;
+
+        v_total := v_total + v_line_total;
+        if v_total > 1000000000000 then raise exception 'Transaction total exceeds supported limit' using errcode = '22023'; end if;
+        v_lines := v_lines || jsonb_build_array(jsonb_build_object(
+          'item_id', v_item.id, 'item_name', v_item.name, 'unit', v_item.unit,
+          'quantity_thousandths', v_quantity, 'unit_paise', v_unit_paise, 'tax_mode', v_tax_mode,
+          'tax_bps', v_tax_bps, 'discount_mode', v_discount_mode, 'discount_value', v_discount_value,
+          'discount_paise', v_line_discount, 'tax_paise', v_line_tax, 'total_paise', v_line_total
+        ));
+      end loop;
+    end if;
+
+    if v_kind <> 'opening_stock' then
+      if kural_private.financial_uint(p_payload->>'expected_total_paise', 1000000000000, 1) <> v_total then
+        raise exception 'Reviewed total changed' using errcode = '23514';
+      end if;
+      v_paid := kural_private.financial_uint(p_payload->>'paid_paise', v_total);
+      if v_paid > 0 and v_method is null then raise exception 'Payment method required' using errcode = '22023'; end if;
+      if v_party_id is null and v_paid <> v_total then
+        raise exception 'An unpaid sale requires a customer' using errcode = '22023';
+      end if;
+      v_due := v_total - v_paid;
+      v_cash := case when v_kind = 'sale' then v_paid else -v_paid end;
+    end if;
+  else
+    v_total := kural_private.financial_uint(p_payload->>'amount_paise', 1000000000000, 1);
+    if v_kind = 'opening_balance' then
+      if exists (
+        select 1 from public.financial_party_entries e
+        join public.financial_transactions t on t.business_id = e.business_id and t.id = e.transaction_id
+        left join public.financial_transactions original on original.business_id = t.business_id and original.id = t.reverses_id
+        where e.business_id = p_business and e.party_id = v_party_id
+          and ((coalesce(original.kind,t.kind) <> 'opening_balance' and t.business_date <= v_date)
+            or (t.kind = 'reversal' and original.kind = 'opening_balance' and t.business_date > v_date)
+            or (t.kind = 'opening_balance' and not exists (
+              select 1 from public.financial_transactions r
+              where r.business_id = p_business and r.reverses_id = t.id and r.business_date <= v_date
+            )))
+      ) then raise exception 'Opening balance would duplicate or follow prior activity' using errcode = '23514'; end if;
+      v_due := v_total;
+    elsif v_kind = 'expense' then
+      v_category := p_payload->>'category';
+      if v_method is null or v_category is null or v_category not in ('rent','electricity','transport','salary','maintenance','other') then
+        raise exception 'Expense category and payment method required' using errcode = '22023';
+      end if;
+      v_paid := v_total;
+      v_cash := -v_total;
+    else
+      if v_kind = 'apply_advance' then
+        v_source_id := (p_payload->>'advance_source_id')::uuid;
+        if not exists (
+          select 1 from public.financial_transactions t
+          where t.business_id = p_business and t.id = v_source_id and t.party_id = v_party_id
+            and t.kind in ('collection','payment') and t.business_date <= v_date
+            and not exists (select 1 from public.financial_transactions r where r.business_id = p_business and r.reverses_id = t.id)
+        ) or coalesce(kural_private.financial_advance_room(p_business, v_source_id, v_date), 0) < v_total then
+          raise exception 'Insufficient eligible advance' using errcode = '23514';
+        end if;
+      else
+        if v_method is null then raise exception 'Payment method required' using errcode = '22023'; end if;
+        if p_payload ? 'allow_advance' and jsonb_typeof(p_payload->'allow_advance') <> 'boolean' then
+          raise exception 'Invalid advance confirmation' using errcode = '22023';
+        end if;
+        v_paid := v_total;
+        v_cash := case when v_kind = 'collection' then v_total else -v_total end;
+      end if;
+
+      v_remaining := v_total;
+      if p_payload ? 'allocations' then
+        if jsonb_typeof(p_payload->'allocations') <> 'array'
+           or jsonb_array_length(p_payload->'allocations') > 100 then
+          raise exception 'Invalid manual allocation list' using errcode = '22023';
+        end if;
+        for v_input in select value from jsonb_array_elements(p_payload->'allocations') loop
+          if jsonb_typeof(v_input) <> 'object' then raise exception 'Invalid allocation' using errcode = '22023'; end if;
+          if exists (select 1 from jsonb_object_keys(v_input) k where k not in ('bill_id','amount_paise')) then
+            raise exception 'Unexpected allocation fields' using errcode = '22023';
+          end if;
+          v_bill_id := (v_input->>'bill_id')::uuid;
+          v_allocation := kural_private.financial_uint(v_input->>'amount_paise', v_remaining, 1);
+          if not exists (
+            select 1 from public.financial_bill_balances b
+            where b.business_id = p_business and b.bill_id = v_bill_id and b.party_id = v_party_id and b.business_date <= v_date
+          ) or v_allocations ? v_bill_id::text
+            or v_allocation > kural_private.financial_bill_room(p_business, v_bill_id, v_date) then
+            raise exception 'Ineligible bill, duplicate bill or excessive allocation' using errcode = '23514';
+          end if;
+          v_allocations := v_allocations || jsonb_build_object(v_bill_id::text,v_allocation);
+          v_remaining := v_remaining - v_allocation;
+        end loop;
+      else
+        for v_bill in
+          select b.bill_id, kural_private.financial_bill_room(p_business,b.bill_id,v_date) as room
+          from public.financial_bill_balances b
+          where b.business_id = p_business and b.party_id = v_party_id and b.business_date <= v_date and b.outstanding_paise > 0
+          order by b.business_date, b.posting_number
+        loop
+          exit when v_remaining = 0;
+          v_allocation := least(v_remaining, v_bill.room);
+          if v_allocation > 0 then
+            v_allocations := v_allocations || jsonb_build_object(v_bill.bill_id::text,v_allocation);
+            v_remaining := v_remaining - v_allocation;
+          end if;
+        end loop;
+      end if;
+      if v_remaining > 0 and (v_kind = 'apply_advance' or coalesce((p_payload->>'allow_advance')::boolean, false) = false) then
+        raise exception 'Unallocated amount requires explicit advance confirmation' using errcode = '23514';
+      end if;
+      v_due := -(v_total - v_remaining);
+      v_advance := case when v_kind = 'apply_advance' then -v_total else v_remaining end;
+    end if;
+  end if;
+
+  insert into public.financial_transactions (
+    business_id, posting_number, kind, business_date, party_id, total_paise, paid_paise,
+    cash_delta_paise, payment_method, expense_category, note, reverses_id, advance_source_id, created_by
+  ) values (
+    p_business, v_number, v_kind, v_date, v_party_id, v_total, v_paid,
+    v_cash, v_method, v_category, v_note, v_original.id, v_source_id, v_actor
+  ) returning id into v_id;
+
+  if v_kind = 'reversal' then
+    -- Original lines stay in place. Reversal links supply the historical price snapshot.
+    insert into public.financial_party_entries
+      select business_id, v_id, party_id, -due_delta_paise, -advance_delta_paise
+      from public.financial_party_entries where business_id = p_business and transaction_id = v_original.id;
+    insert into public.financial_allocations
+      select business_id, v_id, bill_id, -delta_paise
+      from public.financial_allocations where business_id = p_business and transaction_id = v_original.id;
+    insert into public.financial_stock_movements
+      select business_id, v_id, item_id, -delta_thousandths
+      from public.financial_stock_movements where business_id = p_business and transaction_id = v_original.id;
+  else
+    insert into public.financial_lines (
+      business_id, transaction_id, line_number, item_id, item_name, unit, quantity_thousandths,
+      unit_paise, tax_mode, tax_bps, discount_mode, discount_value, discount_paise, tax_paise, total_paise
+    )
+    select p_business, v_id, ordinal, (line->>'item_id')::uuid, line->>'item_name', line->>'unit',
+      (line->>'quantity_thousandths')::bigint, (line->>'unit_paise')::bigint, line->>'tax_mode', (line->>'tax_bps')::integer,
+      line->>'discount_mode', (line->>'discount_value')::bigint, (line->>'discount_paise')::bigint,
+      (line->>'tax_paise')::bigint, (line->>'total_paise')::bigint
+    from jsonb_array_elements(v_lines) with ordinality as staged(line, ordinal);
+
+    insert into public.financial_stock_movements
+      select p_business, v_id, item_id, sum(quantity_thousandths) * case when v_kind = 'sale' then -1 else 1 end
+      from public.financial_lines where business_id = p_business and transaction_id = v_id group by item_id;
+
+    insert into public.financial_allocations
+      select p_business, v_id, key::uuid, value::bigint from jsonb_each_text(v_allocations);
+
+    if v_party_id is not null then
+      insert into public.financial_party_entries values (p_business, v_id, v_party_id, v_due, v_advance);
+      update public.parties set has_transactions = true
+        where business_id = p_business and id = v_party_id and not has_transactions;
+    end if;
+  end if;
+
+  if v_party_id is not null and exists (
+    select 1 from public.financial_party_balances b
+    where b.business_id = p_business and b.party_id = v_party_id
+      and (b.due_paise not between 0 and 1000000000000000
+        or b.advance_paise not between 0 and 1000000000000000)
+  ) then raise exception 'Party balance outside supported bounds' using errcode = '23514'; end if;
+
+  perform kural_private.financial_check_stock(p_business, v_id);
+  insert into public.financial_audit_events (business_id,transaction_id,actor_id,action)
+    values (p_business,v_id,v_actor,case when v_kind = 'reversal' then 'reverse' else 'post' end);
+  insert into kural_private.financial_requests values (p_business,p_request,v_id,v_fingerprint,v_actor);
+  return kural_private.financial_result(p_business, v_id);
+end;
+$$;
+
+revoke all on function kural_private.financial_immutable(),
+  kural_private.financial_uint(text,bigint,bigint),
+  kural_private.financial_result(uuid,uuid),
+  kural_private.financial_check_stock(uuid,uuid),
+  kural_private.financial_bill_room(uuid,uuid,date),
+  kural_private.financial_advance_room(uuid,uuid,date)
+  from public, anon, authenticated, service_role;
+revoke all on function public.post_financial_transaction(uuid,uuid,jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.post_financial_transaction(uuid,uuid,jsonb) to authenticated;
+
+commit;
