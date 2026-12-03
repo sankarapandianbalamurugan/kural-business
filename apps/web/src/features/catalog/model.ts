@@ -27,7 +27,7 @@ export type ItemInput = {
   sale_discount: number;
   purchase_discount: number;
 };
-export type Item = ItemInput & { id: string };
+export type Item = ItemInput & { id: string; has_stock_movements?: boolean };
 
 export const units = [
   "Piece",

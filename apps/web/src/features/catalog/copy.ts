@@ -69,6 +69,10 @@ const strings = {
   percent: ["Percentage (%)", "சதவீதம் (%)"],
   finalPrice: ["Final unit price", "இறுதி அலகு விலை"],
   stock: ["Stock", "இருப்பு"],
+  unitLocked: [
+    "The unit is locked because this item has stock history. Prices can still be edited.",
+    "இந்தப் பொருளுக்கு இருப்பு வரலாறு இருப்பதால் அலகை மாற்ற முடியாது. விலைகளை மாற்றலாம்.",
+  ],
   stockPending: [
     "Stock tracking is pending.",
     "இருப்புக் கண்காணிப்பு இன்னும் சேர்க்கப்படவில்லை.",

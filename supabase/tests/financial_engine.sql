@@ -10,7 +10,9 @@ begin
  if ok is distinct from true then raise exception 'Assertion failed: %',label; end if;
 end $$;
 create function pg_temp.send(key text, payload jsonb, business uuid default null) returns uuid language sql as $$
- select (public.post_financial_transaction(coalesce(business,current_setting('fin.a')::uuid),md5(key)::uuid,payload)->>'id')::uuid
+ select (public.post_financial_transaction(coalesce(business,current_setting('fin.a')::uuid),md5(key)::uuid,payload,
+   public.preview_financial_transaction(coalesce(business,current_setting('fin.a')::uuid),payload)->>'confirmation'
+ )->>'id')::uuid
 $$;
 create function pg_temp.fail(key text, payload jsonb, state text, business uuid default null) returns void language plpgsql as $$
 begin
@@ -41,6 +43,20 @@ with created as (
 select set_config('fin.openstock',pg_temp.send('opening-stock', jsonb_build_object(
  'kind','opening_stock','business_date','2026-01-10','lines',jsonb_build_array(jsonb_build_object(
  'item_id',current_setting('fin.item'),'quantity_thousandths',10000,'unit_paise',1000))))::text,true);
+do $$
+begin
+ begin
+  update public.items set unit='Changed' where id=current_setting('fin.item')::uuid;
+  raise exception 'Expected unit lock';
+ exception when check_violation then null; end;
+ begin
+  update public.items set has_stock_movements=false where id=current_setting('fin.item')::uuid;
+  raise exception 'Expected marker permission denial';
+ exception when insufficient_privilege then null; end;
+end $$;
+update public.items set sale_paise=2100, purchase_paise=1050 where id=current_setting('fin.item')::uuid;
+select pg_temp.check_that((select sale_paise=2100 and purchase_paise=1050 and unit='Bag'
+  from public.items where id=current_setting('fin.item')::uuid),'price changes remain available');
 select pg_temp.fail('opening-stock-duplicate', jsonb_build_object(
  'kind','opening_stock','business_date','2026-01-10','lines',jsonb_build_array(jsonb_build_object(
  'item_id',current_setting('fin.item'),'quantity_thousandths',10000,'unit_paise',1000))), '23514');
@@ -108,7 +124,7 @@ select pg_temp.send('manual-collection',jsonb_build_object(
 
 select pg_temp.fail('accidental-excess',jsonb_build_object(
  'kind','collection','business_date','2026-01-15','party_id',current_setting('fin.customer'),
- 'amount_paise',5000,'payment_method','cash'), '23514');
+ 'amount_paise',5000,'payment_method','cash'), 'PT409');
 select set_config('fin.advance',pg_temp.send('confirmed-advance',jsonb_build_object(
  'kind','collection','business_date','2026-01-15','party_id',current_setting('fin.customer'),
  'amount_paise',2000,'payment_method','cash','allocations','[]'::jsonb,'allow_advance',true))::text,true);
@@ -242,6 +258,66 @@ begin
   raise exception 'Expected immutable audit';
  exception when insufficient_privilege then null; end;
 end $$;
+-- An opening movement followed only by its reversal still locks the unit.
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000031';
+with created as (
+ insert into public.items(business_id,name,unit,sale_paise,purchase_paise)
+ values(current_setting('fin.a')::uuid,'Unit lock after reversal','Piece',100,100) returning id
+) select set_config('fin.lock_item',id::text,true) from created;
+select set_config('fin.lock_opening',pg_temp.send('lock-opening',jsonb_build_object(
+ 'kind','opening_stock','business_date','2026-01-21','lines',jsonb_build_array(jsonb_build_object(
+ 'item_id',current_setting('fin.lock_item'),'quantity_thousandths',1000,'unit_paise',100))))::text,true);
+select pg_temp.send('lock-reversal',jsonb_build_object(
+ 'kind','reversal','business_date','2026-01-22','note','Test','transaction_id',current_setting('fin.lock_opening')));
+select pg_temp.check_that((select quantity_thousandths=0 from public.financial_inventory_balances
+ where item_id=current_setting('fin.lock_item')::uuid),'reversed opening leaves no stock');
+do $$
+begin
+ begin
+  update public.items set unit='Box' where id=current_setting('fin.lock_item')::uuid;
+  raise exception 'Expected permanent unit lock';
+ exception when check_violation then null; end;
+end $$;
+reset role;
+
+-- Synthetic backlog at the historical ceiling, followed by a later credit.
+-- Seed it directly to exercise the boundary without posting a thousand RPCs.
+insert into public.financial_transactions (business_id,posting_number,kind,business_date,party_id,total_paise,paid_paise,cash_delta_paise,created_by)
+select current_setting('fin.a')::uuid,100000+n,'opening_balance',
+  case when n=1001 then date '2026-02-05' else date '2026-02-01' end,
+  current_setting('fin.noactivity')::uuid,1000000000000,0,0,'10000000-0000-4000-8000-000000000031'
+from generate_series(1,1001) n;
+insert into public.financial_party_entries
+select business_id,id,party_id,
+  case when posting_number=101001 then -1000000000000 else 1000000000000 end,
+  case when posting_number=101001 then -1000000000000 else 1000000000000 end
+from public.financial_transactions where business_id=current_setting('fin.a')::uuid and posting_number between 100001 and 101001;
+set local role authenticated;
+select pg_temp.fail('past-due-cap',jsonb_build_object(
+ 'kind','sale','business_date','2026-02-02','party_id',current_setting('fin.noactivity'),
+ 'amount_paise',1,'paid_paise',0,'expected_total_paise',1),'23514');
+select pg_temp.fail('past-advance-cap',jsonb_build_object(
+ 'kind','collection','business_date','2026-02-02','party_id',current_setting('fin.noactivity'),
+ 'amount_paise',1,'payment_method','cash','allocations','[]'::jsonb,'allow_advance',true),'23514');
+select pg_temp.check_that((select due_paise=999000000000000 and advance_paise=999000000000000
+ from public.financial_party_balances where party_id=current_setting('fin.noactivity')::uuid),
+ 'historical ceiling failures leave valid current balances unchanged');
+reset role;
+do $$
+begin
+ begin
+  perform kural_private.financial_party_quote(current_setting('fin.a')::uuid,
+    current_setting('fin.noactivity')::uuid, date '2026-01-01', -1, 0);
+  raise exception 'Expected historical negative due rejection';
+ exception when check_violation then null; end;
+ begin
+  perform kural_private.financial_party_quote(current_setting('fin.a')::uuid,
+    current_setting('fin.noactivity')::uuid, date '2026-01-01', 0, -1);
+  raise exception 'Expected historical negative advance rejection';
+ exception when check_violation then null; end;
+end $$;
+
 set local role anon;
 select pg_temp.fail('anonymous','{"kind":"expense","business_date":"2026-01-17","amount_paise":90,"payment_method":"cash","category":"rent"}','42501');
 reset role;

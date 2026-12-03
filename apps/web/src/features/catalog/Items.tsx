@@ -161,7 +161,19 @@ export function ItemsPage({ service }: { service: CatalogService }) {
                 required
                 maxLength={30}
                 defaultValue={item?.unit ?? ""}
+                disabled={item?.has_stock_movements}
+                aria-describedby={
+                  item?.has_stock_movements ? "catalog-unit-lock" : undefined
+                }
               />
+              {item?.has_stock_movements && (
+                <>
+                  <input type="hidden" name="unit" value={item.unit} />
+                  <p id="catalog-unit-lock" className="catalog-subtle">
+                    {label("unitLocked")}
+                  </p>
+                </>
+              )}
               <datalist id="catalog-units">
                 {[
                   ...new Set([

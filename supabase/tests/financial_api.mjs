@@ -46,10 +46,22 @@ const draft = {
     payment_method: "cash", category: "transport",
   },
 };
+const quote = await call("/rest/v1/rpc/preview_financial_transaction", "POST", {
+  p_business: draft.p_business, p_payload: draft.p_payload,
+});
+assert.equal(quote.status, 200);
+assert.equal(quote.data.cash_delta_paise, "-50");
+const before = await call(`/rest/v1/financial_transactions?select=id&business_id=eq.${shop.data}`);
+assert.deepEqual(before.data, []);
+draft.p_confirmation = quote.data.confirmation;
 const endpoint = "/rest/v1/rpc/post_financial_transaction";
+const obsolete = await call(endpoint, "POST", { ...draft, p_confirmation: "0".repeat(64) });
+assert.equal(obsolete.status, 409);
+assert.equal(obsolete.data.code, "PT409");
 const result = await call(endpoint, "POST", draft);
 assert.equal(result.status, 200);
 assert.equal(result.data.cash_delta_paise, "-50");
+assert.equal(result.data.reference, "KB-1");
 const replay = await call(endpoint, "POST", draft);
 assert.equal(replay.status, 200);
 assert.deepEqual(replay.data, result.data);
@@ -58,4 +70,4 @@ assert.equal(audit.status, 200);
 assert.deepEqual(audit.data, [{ action: "post" }]);
 const overwrite = await call(`/rest/v1/financial_transactions?id=eq.${result.data.id}`, "PATCH", { note: "Unauthorized edit" });
 assert.equal(overwrite.status, 403);
-console.log("PASS: real local GoTrue sign-in, PostgREST posting, replay, audit visibility and immutable transaction permissions");
+console.log("PASS: real local GoTrue sign-in, read-only preview, stale rejection, posting, replay, audit visibility and immutable transaction permissions");

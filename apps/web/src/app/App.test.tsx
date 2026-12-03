@@ -465,3 +465,47 @@ function catalogFixture() {
     updateItem: vi.fn<Catalog["updateItem"]>(async () => {}),
   } satisfies Catalog;
 }
+
+it("locks the displayed item unit after stock activity while allowing prices to change", async () => {
+  const { services } = fixture();
+  const catalog = catalogFixture();
+  catalog.listItems.mockResolvedValue([
+    {
+      id: "locked-item",
+      name: "Locked Bag",
+      unit: "Bag",
+      has_stock_movements: true,
+      sale_paise: 1000,
+      purchase_paise: 800,
+      sale_tax_mode: "inclusive",
+      purchase_tax_mode: "inclusive",
+      sale_tax_basis_points: 0,
+      purchase_tax_basis_points: 0,
+      sale_discount_mode: "fixed",
+      purchase_discount_mode: "fixed",
+      sale_discount: 0,
+      purchase_discount: 0,
+    },
+  ]);
+  renderAt("/items", { ...services, catalog });
+  fireEvent.click(await screen.findByRole("button", { name: /Locked Bag/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(
+    (screen.getByLabelText("Unit", { exact: true }) as HTMLInputElement)
+      .disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText(/unit is locked because this item has stock history/),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Sale price", { exact: true }), {
+    target: { value: "12" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(catalog.updateItem).toHaveBeenCalledWith(
+      shop.id,
+      "locked-item",
+      expect.objectContaining({ unit: "Bag", sale_paise: 1200 }),
+    ),
+  );
+});
