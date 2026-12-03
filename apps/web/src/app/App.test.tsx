@@ -341,3 +341,127 @@ it("makes failed email sign-in generic and keeps mobile OTP reachable", async ()
   expect(await screen.findByRole("button", { name: "Get OTP" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Email login" })).toBeTruthy();
 });
+
+it("creates and searches customers and suppliers through the selected shop", async () => {
+  const { services } = fixture();
+  const parties: import("../features/catalog/model").Party[] = [];
+  const catalog = catalogFixture();
+  catalog.listParties.mockImplementation(async () => [...parties]);
+  catalog.createParty.mockImplementation(async (_id, party) => {
+    parties.push({
+      ...party,
+      id: party.kind,
+      archived: false,
+      has_transactions: false,
+    });
+  });
+  renderAt("/parties", { ...services, catalog });
+  fireEvent.click(await screen.findByRole("button", { name: /Add Customer/ }));
+  fireEvent.change(screen.getByLabelText("Name", { exact: true }), {
+    target: { value: "Example Customer" },
+  });
+  fireEvent.change(screen.getByLabelText("Mobile number (optional)"), {
+    target: { value: "9876543210" },
+  });
+  expect(
+    (screen.getByLabelText("Opening balance (optional)") as HTMLInputElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: /Example Customer/ });
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "98765" },
+  });
+  expect(screen.getByRole("button", { name: /Example Customer/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Suppliers" }));
+  fireEvent.click(screen.getByRole("button", { name: /Add Supplier/ }));
+  fireEvent.change(screen.getByLabelText("Name", { exact: true }), {
+    target: { value: "Example Supplier" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: /Example Supplier/ });
+  expect(catalog.createParty.mock.calls).toEqual([
+    [
+      shop.id,
+      { kind: "customer", name: "Example Customer", phone: "+919876543210" },
+    ],
+    [shop.id, { kind: "supplier", name: "Example Supplier", phone: null }],
+  ]);
+});
+
+it("saves an item in paise, opens details and shows stock as pending", async () => {
+  const { services } = fixture();
+  const items: import("../features/catalog/model").Item[] = [];
+  const catalog = catalogFixture();
+  catalog.listItems.mockImplementation(async () => [...items]);
+  catalog.createItems.mockImplementation(async (_id, rows) => {
+    items.push(...rows.map((row) => ({ ...row, id: row.name })));
+  });
+  renderAt("/items", { ...services, catalog });
+  fireEvent.click(await screen.findByRole("button", { name: /Add New Item/ }));
+  for (const [label, value] of [
+    ["Item name", "Sample Bag"],
+    ["Unit", "Bag"],
+    ["Sale price", "110.25"],
+    ["Purchase price", "80"],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), {
+      target: { value },
+    });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.change(await screen.findByRole("searchbox"), {
+    target: { value: "bag" },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /Sample Bag/ }));
+  expect(screen.getByRole("heading", { name: "Item details" })).toBeTruthy();
+  expect(screen.getByText("Stock tracking is pending.")).toBeTruthy();
+  expect(catalog.createItems.mock.calls[0][0]).toBe(shop.id);
+  expect(catalog.createItems.mock.calls[0][1][0].sale_paise).toBe(11025);
+});
+
+it("clears catalog records on shop switch and hides actions from a viewer", async () => {
+  const { services } = fixture({ shops: [shop, secondShop] });
+  const catalog = catalogFixture();
+  catalog.listParties.mockImplementation(async (id) => [
+    {
+      id,
+      name: id === shop.id ? "Owner Shop Party" : "Viewer Shop Party",
+      kind: "customer",
+      phone: null,
+      archived: false,
+      has_transactions: false,
+    },
+  ]);
+  localStorage.setItem(businessKey, shop.id);
+  renderAt("/parties", { ...services, catalog });
+  expect(
+    await screen.findByRole("button", { name: /Owner Shop Party/ }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: shop.name }));
+  fireEvent.click(await screen.findByRole("button", { name: secondShop.name }));
+  fireEvent.click(await screen.findByRole("link", { name: "Parties" }));
+  expect(
+    await screen.findByRole("button", { name: /Viewer Shop Party/ }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Owner Shop Party/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add Customer/ })).toBeNull();
+  expect(catalog.listParties.mock.calls.map(([id]) => id)).toEqual([
+    shop.id,
+    secondShop.id,
+  ]);
+});
+
+function catalogFixture() {
+  type Catalog = NonNullable<Services["catalog"]>;
+  return {
+    listParties: vi.fn<Catalog["listParties"]>(async () => []),
+    listItems: vi.fn<Catalog["listItems"]>(async () => []),
+    createParty: vi.fn<Catalog["createParty"]>(async () => {}),
+    updateParty: vi.fn<Catalog["updateParty"]>(async () => {}),
+    archiveParty: vi.fn<Catalog["archiveParty"]>(async () => {}),
+    deleteParty: vi.fn<Catalog["deleteParty"]>(async () => {}),
+    createItems: vi.fn<Catalog["createItems"]>(async () => {}),
+    updateItem: vi.fn<Catalog["updateItem"]>(async () => {}),
+  } satisfies Catalog;
+}

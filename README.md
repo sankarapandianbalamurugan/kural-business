@@ -1,5 +1,19 @@
 # Kural Business
 
+## V0.14 — Parties and Items
+
+The V0.14 review branch restores Customers, Suppliers, and Items in the React workspace. The active shop scopes each list, edit, import, and export. Business records come from Supabase. Owners and managers can make changes. Active staff and viewers have read access. Switching shops clears the catalogue screen's selections and search state.
+
+- Parties support contact search, add, details, edit, archive, restore, eligible deletion, and CSV export. Parties marked as having transactions can still be archived. The database prevents editing their contact details and deleting them.
+- Items support item and unit details, independent sale and purchase prices, tax modes, discounts, search, add, edit, and CSV import/export. Import accepts this release's template or export, verifies up to 500 rows, and saves the batch as a single database insert.
+- Opening balances and stock tracking are pending. The catalogue stores prices in integer paise. It provides no posting or stock-update operation. A future posting function must set `parties.has_transactions` in the same database transaction as any party-linked entry, including opening balances, and retain database foreign keys to referenced parties.
+
+Review `supabase/migrations/20261203000200_parties_items.sql` before deploying. It expects the V0.13 migration to be present. Apply only the new migration after approval. There is no import from the V0.11 browser demo. Keep the V0.13 Vercel deployment serving its existing release until V0.14 and the migration are approved.
+
+For local database testing, run the rollback-only `supabase/tests/parties_items.sql` after both migrations on a disposable database. The PostgreSQL tests check financial-field constraints, cross-business reads and writes, permission boundaries, protected party records, and membership revocation. From `apps/web`, run `npm run lint`, `npm test`, and `npm run build`. From the repository root, run `node test-items.cjs` for the V0.11 regression suite.
+
+---
+
 ## V0.13 — Authentication and business onboarding
 
 The React app starts with a branded splash while Supabase restores the session. On a first visit, users choose English or Tamil, then sign in with a real SMS OTP. A verified user without a shop goes to onboarding. Returning users open an authorized shop or choose one from the shop picker. The workspace uses the V0.11 colors, controls and five-menu navigation. Only authentication, onboarding and shop selection work against the backend in this release. The remaining workspace modules show their migration status.

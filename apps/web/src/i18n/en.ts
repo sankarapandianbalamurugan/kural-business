@@ -29,10 +29,10 @@ export const en = {
   loginUnavailable:
     "Phone sign-in is unavailable. Check the Supabase configuration or contact support.",
   homeDescription:
-    "Your shop is ready. Billing and business records will be available in a later release.",
+    "Manage customers, suppliers and items from the navigation. Billing is pending.",
   moreDescription:
     "Switch shops, change language, or log out. Shop profile editing is pending.",
-  foundation: "V0.13 workspace",
+  foundation: "V0.14 workspace",
   loginDescription: "Enter your mobile number to receive a verification code.",
   getOtp: "Get OTP",
   phoneInvalid: "Enter a valid 10-digit Indian mobile number.",

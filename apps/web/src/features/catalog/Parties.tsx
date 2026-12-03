@@ -1,0 +1,304 @@
+import { useCallback, useState, type FormEvent } from "react";
+import { Button, Card, Field } from "../../components/ui";
+import { useBusiness } from "../businesses/context";
+import { useCatalogCopy } from "./copy";
+import { downloadCsv } from "./csv";
+import { matches, readParty, type PartyKind } from "./model";
+import type { CatalogService } from "./service";
+import { RecordsState, Search } from "./shared";
+import { useRecords } from "./useRecords";
+
+export function PartiesPage({ service }: { service: CatalogService }) {
+  const { t, label } = useCatalogCopy();
+  const { activeBusiness } = useBusiness();
+  const businessId = activeBusiness?.id ?? "";
+  const writable =
+    activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
+  const load = useCallback(
+    (signal: AbortSignal) => service.listParties(businessId, signal),
+    [service, businessId],
+  );
+  const records = useRecords(load);
+  const [kind, setKind] = useState<PartyKind>("customer");
+  const [queries, setQueries] = useState({ customer: "", supplier: "" });
+  const [archived, setArchived] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [form, setForm] = useState<"new" | "edit" | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const party = records.rows.find((row) => row.id === selected);
+  const add = label(kind === "customer" ? "addCustomer" : "addSupplier");
+  const plural = label(kind === "customer" ? "customers" : "suppliers");
+  const details = label(
+    kind === "customer" ? "customerDetails" : "supplierDetails",
+  );
+  const visible = records.rows.filter(
+    (row) =>
+      row.kind === kind &&
+      row.archived === archived &&
+      matches(row, queries[kind]),
+  );
+  const error = invalid ? "invalidParty" : records.error;
+
+  function reset() {
+    setForm(null);
+    setInvalid(false);
+    records.clearError();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!writable || (form === "edit" && (!party || party.has_transactions)))
+      return;
+    const input = readParty(kind, new FormData(event.currentTarget));
+    setInvalid(input === null);
+    if (!input) return;
+    void records.save(
+      () =>
+        form === "edit" && party
+          ? service.updateParty(businessId, party.id, {
+              name: input.name,
+              phone: input.phone,
+            })
+          : service.createParty(businessId, input),
+      reset,
+    );
+  }
+
+  if (form)
+    return (
+      <>
+        <h1>{form === "edit" ? label("edit") + " · " + details : add}</h1>
+        <Card>
+          <form onSubmit={submit}>
+            <fieldset disabled={records.pending}>
+              <Field
+                label={label("name")}
+                name="name"
+                defaultValue={form === "edit" ? party?.name : ""}
+                required
+                maxLength={120}
+              />
+              <Field
+                label={label("phone")}
+                name="phone"
+                type="tel"
+                defaultValue={form === "edit" ? (party?.phone ?? "") : ""}
+              />
+              <Field
+                label={label("opening")}
+                disabled
+                aria-describedby="opening-note"
+              />
+              <p id="opening-note" className="catalog-subtle">
+                {label("openingPending")}
+              </p>
+              {error && (
+                <p role="alert" className="access-error">
+                  {label(error)}
+                </p>
+              )}
+              <div className="access-links">
+                <Button primary type="submit">
+                  {records.pending ? t.working : label("save")}
+                </Button>
+                <Button onClick={reset}>{label("cancel")}</Button>
+              </div>
+            </fieldset>
+          </form>
+        </Card>
+      </>
+    );
+
+  if (party && records.status === "ready")
+    return (
+      <>
+        <h1>{details}</h1>
+        <Card>
+          <h2>{party.name}</h2>
+          {party.phone && <p>{party.phone}</p>}
+          <p className="catalog-subtle">
+            {label(party.archived ? "archived" : "active")}
+          </p>
+          {party.has_transactions && <p>{label("locked")}</p>}
+          <p className="catalog-subtle">{label("openingPending")}</p>
+          {error && (
+            <p role="alert" className="access-error">
+              {label(error)}
+            </p>
+          )}
+          <div className="access-links">
+            <Button
+              onClick={() => {
+                setSelected(null);
+                reset();
+              }}
+              disabled={records.pending}
+            >
+              {label("back")}
+            </Button>
+            {writable && (
+              <>
+                {!party.has_transactions && (
+                  <Button
+                    onClick={() => {
+                      reset();
+                      setForm("edit");
+                    }}
+                    disabled={records.pending}
+                  >
+                    {label("edit")}
+                  </Button>
+                )}
+                <Button
+                  onClick={() =>
+                    void records.save(
+                      () =>
+                        service.archiveParty(
+                          businessId,
+                          party.id,
+                          !party.archived,
+                        ),
+                      reset,
+                    )
+                  }
+                  disabled={records.pending}
+                >
+                  {label(party.archived ? "restore" : "archive")}
+                </Button>
+                {!party.has_transactions && (
+                  <Button
+                    onClick={() => {
+                      if (window.confirm(label("confirmDelete")))
+                        void records.save(
+                          () => service.deleteParty(businessId, party.id),
+                          () => {
+                            setSelected(null);
+                            reset();
+                          },
+                        );
+                    }}
+                    disabled={records.pending}
+                  >
+                    {label("delete")}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </Card>
+      </>
+    );
+
+  return (
+    <section className="catalog-page">
+      <h1>{t.parties}</h1>
+      <div
+        className="catalog-tabs"
+        role="group"
+        aria-label={label("partyType")}
+      >
+        <Button
+          primary={kind === "customer"}
+          aria-pressed={kind === "customer"}
+          onClick={() => {
+            setKind("customer");
+            setSelected(null);
+          }}
+        >
+          {label("customers")}
+        </Button>
+        <Button
+          primary={kind === "supplier"}
+          aria-pressed={kind === "supplier"}
+          onClick={() => {
+            setKind("supplier");
+            setSelected(null);
+          }}
+        >
+          {label("suppliers")}
+        </Button>
+      </div>
+      <Search
+        value={queries[kind]}
+        change={(query) => setQueries({ ...queries, [kind]: query })}
+        label={label("searchParties")}
+        clear={t.close}
+      />
+      <div className="catalog-heading">
+        <h2>{plural}</h2>
+        <Button
+          aria-pressed={archived}
+          primary={archived}
+          onClick={() => setArchived(!archived)}
+        >
+          {label("archived")}
+        </Button>
+      </div>
+      <RecordsState status={records.status} retry={records.reload} />
+      {records.status === "ready" && (
+        <>
+          {visible.length ? (
+            <Card>
+              <ul className="catalog-list">
+                {visible.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      className="catalog-row"
+                      onClick={() => {
+                        reset();
+                        setSelected(row.id);
+                      }}
+                    >
+                      <span className="catalog-avatar" aria-hidden="true">
+                        {Array.from(row.name)[0].toUpperCase()}
+                      </span>
+                      <span>
+                        <strong>{row.name}</strong>
+                        {row.phone && <small>{row.phone}</small>}
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <Card>
+              <p>{label(queries[kind].trim() ? "noResults" : "empty")}</p>
+            </Card>
+          )}
+          <div className="access-links">
+            {writable && (
+              <Button
+                primary
+                onClick={() => {
+                  reset();
+                  setSelected(null);
+                  setForm("new");
+                }}
+              >
+                + {add}
+              </Button>
+            )}
+            <Button
+              disabled={!visible.length}
+              onClick={() =>
+                downloadCsv("parties.csv", [
+                  ["type", "name", "mobile", "archived"],
+                  ...visible.map((row) => [
+                    row.kind,
+                    row.name,
+                    row.phone,
+                    row.archived ? "yes" : "no",
+                  ]),
+                ])
+              }
+            >
+              {label("export")}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

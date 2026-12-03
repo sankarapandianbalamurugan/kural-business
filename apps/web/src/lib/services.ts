@@ -37,7 +37,11 @@ export interface BusinessService {
   create(input: BusinessInput, requestId: string): Promise<string>;
 }
 
-export type Services = { auth: AuthService; businesses: BusinessService };
+export type Services = {
+  auth: AuthService;
+  businesses: BusinessService;
+  catalog?: import("../features/catalog/service").CatalogService;
+};
 
 export interface TransactionService {
   post(

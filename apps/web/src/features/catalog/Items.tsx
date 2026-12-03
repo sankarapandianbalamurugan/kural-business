@@ -1,0 +1,390 @@
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import { Button, Card, Field } from "../../components/ui";
+import { useBusiness } from "../businesses/context";
+import { useCatalogCopy } from "./copy";
+import { downloadCsv, itemColumns, itemCsvRow, readItemCsv } from "./csv";
+import {
+  finalPrice,
+  formatMoney,
+  matches,
+  readItem,
+  sides,
+  units,
+  type Item,
+  type ItemInput,
+  type Side,
+} from "./model";
+import type { CatalogService } from "./service";
+import { RecordsState, Search } from "./shared";
+import { useRecords } from "./useRecords";
+
+function PriceFields({ side, item }: { side: Side; item?: Item }) {
+  const { label } = useCatalogCopy();
+  return (
+    <div className="catalog-pricing">
+      <h2>{label(side)}</h2>
+      <Field
+        label={label(side)}
+        name={side + "Price"}
+        inputMode="decimal"
+        required
+        maxLength={24}
+        defaultValue={item ? item[`${side}_paise`] / 100 : ""}
+      />
+      <label className="field">
+        {label("taxMode")}
+        <select
+          name={side + "TaxMode"}
+          defaultValue={item?.[`${side}_tax_mode`] ?? "inclusive"}
+        >
+          <option value="inclusive">{label("inclusive")}</option>
+          <option value="exclusive">{label("exclusive")}</option>
+        </select>
+      </label>
+      <Field
+        label={label("taxRate")}
+        name={side + "Tax"}
+        inputMode="decimal"
+        maxLength={6}
+        defaultValue={(item?.[`${side}_tax_basis_points`] ?? 0) / 100}
+      />
+      <label className="field">
+        {label("discountMode")}
+        <select
+          name={side + "DiscountMode"}
+          defaultValue={item?.[`${side}_discount_mode`] ?? "fixed"}
+        >
+          <option value="fixed">{label("fixed")}</option>
+          <option value="percent">{label("percent")}</option>
+        </select>
+      </label>
+      <Field
+        label={label("discount")}
+        name={side + "Discount"}
+        inputMode="decimal"
+        maxLength={24}
+        defaultValue={(item?.[`${side}_discount`] ?? 0) / 100}
+      />
+    </div>
+  );
+}
+
+export function ItemsPage({ service }: { service: CatalogService }) {
+  const { t, label, locale } = useCatalogCopy();
+  const { activeBusiness } = useBusiness();
+  const businessId = activeBusiness?.id ?? "";
+  const writable =
+    activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
+  const load = useCallback(
+    (signal: AbortSignal) => service.listItems(businessId, signal),
+    [service, businessId],
+  );
+  const records = useRecords(load);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [form, setForm] = useState<"new" | "edit" | "import" | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [importRows, setImportRows] = useState<ItemInput[]>([]);
+  const importRevision = useRef(0);
+  const item = records.rows.find((row) => row.id === selected);
+  const visible = records.rows.filter((row) => matches(row, query));
+  const error = invalid
+    ? form === "import"
+      ? "importInvalid"
+      : "invalidItem"
+    : records.error;
+
+  function reset() {
+    importRevision.current++;
+    setForm(null);
+    setImportRows([]);
+    setInvalid(false);
+    records.clearError();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!writable || (form === "edit" && !item)) return;
+    const input = readItem(new FormData(event.currentTarget));
+    setInvalid(input === null);
+    if (!input) return;
+    void records.save(
+      () =>
+        form === "edit" && item
+          ? service.updateItem(businessId, item.id, input)
+          : service.createItems(businessId, [input]),
+      reset,
+    );
+  }
+
+  async function readFile(file?: File) {
+    const revision = ++importRevision.current;
+    setImportRows([]);
+    setInvalid(false);
+    records.clearError();
+    if (!file) return;
+    try {
+      if (file.size > 512_000) throw new Error("File too large");
+      const content = await file.text();
+      if (revision === importRevision.current)
+        setImportRows(
+          readItemCsv(
+            content,
+            records.rows.map((row) => row.name),
+          ),
+        );
+    } catch {
+      if (revision === importRevision.current) setInvalid(true);
+    }
+  }
+
+  if (form === "new" || form === "edit")
+    return (
+      <>
+        <h1>
+          {form === "edit" ? label("edit") + " · " + t.items : label("addItem")}
+        </h1>
+        <Card>
+          <form onSubmit={submit}>
+            <fieldset disabled={records.pending}>
+              <Field
+                label={label("itemName")}
+                name="name"
+                required
+                maxLength={120}
+                defaultValue={item?.name ?? ""}
+              />
+              <Field
+                label={label("unit")}
+                name="unit"
+                list="catalog-units"
+                required
+                maxLength={30}
+                defaultValue={item?.unit ?? ""}
+              />
+              <datalist id="catalog-units">
+                {[
+                  ...new Set([
+                    ...units,
+                    ...records.rows.map((row) => row.unit),
+                  ]),
+                ].map((unit) => (
+                  <option key={unit} value={unit} />
+                ))}
+              </datalist>
+              {sides.map((side) => (
+                <PriceFields key={side} side={side} item={item} />
+              ))}
+              <p className="catalog-subtle">{label("stockPending")}</p>
+              {error && (
+                <p className="access-error" role="alert">
+                  {label(error)}
+                </p>
+              )}
+              <div className="access-links">
+                <Button primary type="submit">
+                  {records.pending ? t.working : label("save")}
+                </Button>
+                <Button onClick={reset}>{label("cancel")}</Button>
+              </div>
+            </fieldset>
+          </form>
+        </Card>
+      </>
+    );
+
+  if (form === "import")
+    return (
+      <>
+        <h1>{label("import")}</h1>
+        <Card>
+          <p>{label("importHelp")}</p>
+          <Button
+            onClick={() => downloadCsv("items-template.csv", [itemColumns])}
+            disabled={records.pending}
+          >
+            {label("template")}
+          </Button>
+          <Field
+            label={label("chooseFile")}
+            type="file"
+            accept=".csv,text/csv"
+            disabled={records.pending}
+            onChange={(event) => void readFile(event.target.files?.[0])}
+          />
+          {error && (
+            <p className="access-error" role="alert">
+              {label(error)}
+            </p>
+          )}
+          {importRows.length > 0 && (
+            <>
+              <p role="status">
+                {label("importCount")}: {importRows.length}
+              </p>
+              <ul className="catalog-import-list">
+                {importRows.map((row) => (
+                  <li key={row.name}>
+                    {row.name} · {row.unit}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="access-links">
+            <Button
+              primary
+              disabled={!writable || !importRows.length || records.pending}
+              onClick={() =>
+                void records.save(
+                  () => service.createItems(businessId, importRows),
+                  reset,
+                )
+              }
+            >
+              {records.pending ? t.working : label("import")}
+            </Button>
+            <Button onClick={reset} disabled={records.pending}>
+              {label("cancel")}
+            </Button>
+          </div>
+        </Card>
+      </>
+    );
+
+  if (item && records.status === "ready")
+    return (
+      <>
+        <h1>{label("itemDetails")}</h1>
+        <Card>
+          <h2>{item.name}</h2>
+          <p>
+            {label("unit")}: {item.unit}
+          </p>
+          {sides.map((side) => (
+            <div key={side} className="catalog-pricing">
+              <h2>
+                {label(side)} · {formatMoney(item[`${side}_paise`], locale)}
+              </h2>
+              <p>
+                {label(item[`${side}_tax_mode`])} ·{" "}
+                {item[`${side}_tax_basis_points`] / 100}%
+              </p>
+              <p>
+                {label("discount")}:{" "}
+                {item[`${side}_discount_mode`] === "percent"
+                  ? `${item[`${side}_discount`] / 100}%`
+                  : formatMoney(item[`${side}_discount`], locale)}
+              </p>
+              <p>
+                {label("finalPrice")}:{" "}
+                <strong>{formatMoney(finalPrice(item, side), locale)}</strong>
+              </p>
+            </div>
+          ))}
+          <h2>{label("stock")}</h2>
+          <p className="catalog-subtle">{label("stockPending")}</p>
+          <div className="access-links">
+            <Button onClick={() => setSelected(null)}>{label("back")}</Button>
+            {writable && (
+              <Button
+                primary
+                onClick={() => {
+                  reset();
+                  setForm("edit");
+                }}
+              >
+                {label("edit")}
+              </Button>
+            )}
+          </div>
+        </Card>
+      </>
+    );
+
+  return (
+    <section className="catalog-page">
+      <h1>{t.items}</h1>
+      <Search
+        value={query}
+        change={setQuery}
+        label={label("searchItems")}
+        clear={t.close}
+      />
+      <RecordsState status={records.status} retry={records.reload} />
+      {records.status === "ready" && (
+        <>
+          {visible.length ? (
+            <Card>
+              <ul className="catalog-list">
+                {visible.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      className="catalog-row"
+                      onClick={() => {
+                        reset();
+                        setSelected(row.id);
+                      }}
+                    >
+                      <span>
+                        <strong>{row.name}</strong>
+                        <small>
+                          {row.unit} · {label("stockPending")}
+                        </small>
+                      </span>
+                      <span>
+                        {formatMoney(finalPrice(row, "sale"), locale)}
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <Card>
+              <p>{label(query.trim() ? "noResults" : "empty")}</p>
+              <p className="catalog-subtle">{label("stockPending")}</p>
+            </Card>
+          )}
+          <div className="access-links">
+            {writable && (
+              <>
+                <Button
+                  primary
+                  onClick={() => {
+                    reset();
+                    setSelected(null);
+                    setForm("new");
+                  }}
+                >
+                  + {label("addItem")}
+                </Button>
+                <Button
+                  onClick={() => {
+                    reset();
+                    setSelected(null);
+                    setForm("import");
+                  }}
+                >
+                  {label("import")}
+                </Button>
+              </>
+            )}
+            <Button
+              disabled={!visible.length}
+              onClick={() =>
+                downloadCsv("items.csv", [
+                  itemColumns,
+                  ...visible.map(itemCsvRow),
+                ])
+              }
+            >
+              {label("export")}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

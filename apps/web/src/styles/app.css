@@ -340,3 +340,118 @@ dialog.sheet {
     transform: rotate(360deg);
   }
 }
+
+.catalog-tabs {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--sage);
+  border-radius: 999px;
+}
+.catalog-tabs .button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  background: var(--surface);
+}
+.catalog-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding-inline: 0;
+}
+.catalog-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.catalog-search .button {
+  min-height: 0;
+  padding: 4px 10px;
+  border: 0;
+}
+.catalog-search .icon {
+  flex-shrink: 0;
+}
+.catalog-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.catalog-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.catalog-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.catalog-list li + li {
+  border-top: 1px solid var(--border);
+}
+.catalog-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 58px;
+  padding: var(--space-2) 0;
+  text-align: start;
+  cursor: pointer;
+}
+.catalog-row > :nth-last-child(2) {
+  margin-inline-end: auto;
+}
+.catalog-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catalog-row small {
+  display: block;
+  color: var(--muted);
+}
+.catalog-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--sage);
+}
+.catalog-subtle {
+  color: var(--muted);
+  font-size: 13px;
+}
+.catalog-pricing {
+  padding-block-start: var(--space-2);
+  margin-block-start: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.catalog-import-list {
+  max-height: 200px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+main:has(.catalog-page) ~ .floating-action {
+  display: none;
+}
+main fieldset {
+  min-width: 0;
+}
+main .catalog-pricing select {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  padding: var(--space-3);
+}

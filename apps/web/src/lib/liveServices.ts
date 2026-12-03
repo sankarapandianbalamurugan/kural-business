@@ -1,3 +1,4 @@
+import { createCatalogService } from "../features/catalog/service";
 import type { Services, Role } from "./services";
 import { createSupabaseClient } from "./supabase";
 
@@ -5,6 +6,7 @@ export function createLiveServices(): Services | null {
   const client = createSupabaseClient();
   if (!client) return null;
   return {
+    catalog: createCatalogService(client),
     auth: {
       async restore() {
         const { data, error } = await client.auth.getSession();

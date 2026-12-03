@@ -1,3 +1,5 @@
+import { PartiesPage } from "../features/catalog/Parties";
+import { ItemsPage } from "../features/catalog/Items";
 import {
   Link,
   Navigate,
@@ -102,7 +104,15 @@ export function App({
                 <Route
                   key={section.key}
                   path={section.path}
-                  element={<WorkspacePage section={section} />}
+                  element={
+                    services?.catalog && section.key === "parties" ? (
+                      <PartiesPage service={services.catalog} />
+                    ) : services?.catalog && section.key === "items" ? (
+                      <ItemsPage service={services.catalog} />
+                    ) : (
+                      <WorkspacePage section={section} />
+                    )
+                  }
                 />
               ))}
             </Route>
