@@ -38,6 +38,9 @@
     "vitest": "4.1.12"
   },
   "engines": {
-    "node": "^22.13.0 || >=24"
+    "node": "24.x"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": false
   }
 }

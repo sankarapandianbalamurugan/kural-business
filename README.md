@@ -24,7 +24,7 @@ Set `VITE_ENABLE_DEV_EMAIL_LOGIN=true` in the development app's environment and 
 
 ### Run locally or in Codex Cloud
 
-Use Node.js 22.13+ on the 22.x line or Node.js 24+.
+Use Node.js 24 LTS for the current React build. This keeps the build on the 24.x line while allowing patch and minor updates.
 
 ```sh
 cd apps/web
