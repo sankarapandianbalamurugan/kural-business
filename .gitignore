@@ -4,3 +4,8 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Local Supabase config may include private test OTP mappings.
+supabase/config.toml
+supabase/.branches/
+supabase/.temp/

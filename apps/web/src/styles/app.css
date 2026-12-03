@@ -211,3 +211,132 @@ dialog.sheet {
     padding: 12px;
   }
 }
+
+.access-screen {
+  max-width: 460px;
+  padding-block: max(24px, env(safe-area-inset-top)) 40px;
+}
+
+.access-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-1) var(--space-3);
+}
+
+.access-brand img {
+  border-radius: 12px;
+}
+.access-brand a {
+  margin-inline-start: auto;
+}
+
+.access-screen .card {
+  padding: clamp(16px, 5vw, 24px);
+}
+.access-screen h1 {
+  margin: 0 0 var(--space-3);
+}
+.access-screen fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.access-screen select {
+  min-height: 46px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  padding: var(--space-3);
+  background: var(--surface);
+}
+
+.access-submit {
+  width: 100%;
+  margin-block: var(--space-2);
+}
+
+.access-links,
+.access-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-block-start: var(--space-3);
+}
+
+.access-options .button {
+  flex: 1;
+}
+.access-error {
+  color: var(--error);
+}
+.phone-field {
+  position: relative;
+}
+.phone-field > span {
+  position: absolute;
+  bottom: 12px;
+  left: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.phone-field input {
+  padding-inline-start: 48px;
+}
+.business-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+.business-list button {
+  width: 100%;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.active-shop {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.startup {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 24px;
+}
+.startup img {
+  background: var(--lime);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.startup h1 {
+  margin-bottom: var(--space-2);
+}
+.startup p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+.startup-indicator {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--sage);
+  border-top-color: var(--success);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .startup-indicator {
+    animation: startup-turn 0.85s linear infinite;
+  }
+}
+@keyframes startup-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,5 +1,74 @@
 # Kural Business
 
+## V0.13 — Authentication and business onboarding
+
+The React app starts with a branded splash while Supabase restores the session. On a first visit, users choose English or Tamil, then sign in with a real SMS OTP. A verified user without a shop goes to onboarding. Returning users open an authorized shop or choose one from the shop picker. The workspace uses the V0.11 colors, controls and five-menu navigation. Only authentication, onboarding and shop selection work against the backend in this release. The remaining workspace modules show their migration status.
+
+### Run locally or in Codex Cloud
+
+Use Node.js 22.13+ on the 22.x line or Node.js 24+.
+
+```sh
+cd apps/web
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/` locally. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` through the shell, Codex environment settings, or ignored `apps/web/.env.local`. Only a browser publishable key belongs in Vite settings. The local Vite development server accepts a loopback HTTP Supabase URL. Production builds require HTTPS.
+
+For a Codex Cloud preview, use a port with an HTTP preview in the cloud environment settings. For example, if port 3000 is configured and free, run `npm run dev -- --host 0.0.0.0 --port 3000` from `apps/web` and open that port through Codex's authenticated preview. The browser also needs access to the project's Supabase hostname. Keep V0.11 on its separate origin as described below.
+
+### Apply and test the database migration locally
+
+Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), Docker, and `psql`. From the repository root, use a disposable local project:
+
+1. Run `supabase init` once to generate `supabase/config.toml` if it is missing. Use a unique local project ID if multiple projects share the machine. Leave seed data empty.
+2. Run `supabase start` to start the local stack and apply the initial migration. To reapply migrations from scratch on this **disposable local stack**, run `supabase db reset --local`. This resets the local database and its test users.
+3. Run the SQL checks against that same disposable stack. Use the local database connection URL supplied by the CLI, kept in your shell as `KURAL_LOCAL_DB_URL`.
+
+   ```sh
+   psql "$KURAL_LOCAL_DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/auth_businesses.sql
+   ```
+
+The migration creates profiles, businesses, memberships and settings. RLS limits profile and tenant reads. The onboarding RPC is the only authenticated path to create a business, its owner membership and default settings. The RPC commits all three together and reuses the result for a retry with the same request ID and details. Business and membership administration beyond onboarding requires a separately authorized operation.
+
+### Configure local test OTPs
+
+Use a synthetic phone number in E.164 form with an Indian mobile prefix supported by the form. In the **local** `supabase/config.toml`, update the existing sections with the following keys, preserving the other generated settings:
+
+```toml
+[auth]
+enable_signup = true
+
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "60s"
+
+[auth.sms.test_otp]
+"<country-code-and-mobile-digits>" = "<private-six-digit-test-code>"
+```
+
+Replace the mapping placeholders with the synthetic number's digits including its country code, omit the leading plus in the mapping key, and choose a six-digit code privately. Keep this test mapping out of version control and hosted deployments. Restart the local stack with `supabase stop` followed by `supabase start` to reload Auth configuration. Set the app's URL to the local API URL, typically `http://127.0.0.1:54321`, and use the local **Publishable** key from `supabase status` with a current CLI. Enter the ten national digits in the app, request OTP, and enter the configured test code. Supabase validates it and issues the local session. Test numbers configured this way require no SMS delivery.
+
+### Deploy to the hosted development project after approval
+
+Review `supabase/migrations/20261203000100_auth_businesses.sql` against the target schema. After explicit approval, authenticate the CLI with access to the development project and run these commands from the repository root. If the checkout lacks CLI config, run `supabase init` first without adding any test OTP mapping.
+
+```sh
+supabase link --project-ref <development-project-ref>
+supabase db push --dry-run
+supabase db push
+```
+
+Confirm that the dry run targets the intended development project and lists only approved migrations before pushing. In Supabase Dashboard, enable the Phone provider under **Authentication → Sign In / Providers → Phone**, allow phone signups, and configure the approved SMS provider. Confirm India SMS sender, template and delivery requirements with that provider. Review the Terms and Privacy pages before accepting real users. Run a controlled development OTP and onboarding check after deployment, then verify cross-business access with separate development accounts.
+
+### Tests
+
+From `apps/web`, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. From the repository root, run `node test-items.cjs` for V0.11. React tests use injected service fixtures for session, OTP and onboarding states. The SQL suite uses actual PostgreSQL privileges and policies, runs in a transaction and rolls back its fixtures. The V0.13 browser smoke test also exercised real GoTrue and PostgREST against disposable local PostgreSQL with a server-configured test OTP. Hosted SMS delivery is a separate deployment check.
+
+---
+
 ## V0.12 — Production foundation
 
 V0.12 adds a React, strict TypeScript, Vite and Tailwind workspace. The five-tab shell, English/Tamil language selection, reusable UI components, route guards and financial utilities are available for review. The workspace shows the status of each pending module and contains no business records. The functional V0.11 reference remains at the repository root.

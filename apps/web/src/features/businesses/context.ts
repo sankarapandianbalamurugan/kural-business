@@ -1,16 +1,18 @@
 import { createContext, useContext } from "react";
-import type { Business } from "../../lib/services";
+import type { Business, BusinessService } from "../../lib/services";
 
-type BusinessState = {
+export const BusinessContext = createContext<{
+  status: "loading" | "ready" | "error";
   businesses: readonly Business[];
   activeBusiness: Business | null;
-};
-
-export const BusinessContext = createContext<BusinessState>({
-  businesses: [],
-  activeBusiness: null,
-});
+  service: BusinessService;
+  select(id: string): void;
+  refresh(preferId?: string): void;
+  forget(): void;
+} | null>(null);
 
 export function useBusiness() {
-  return useContext(BusinessContext);
+  const value = useContext(BusinessContext);
+  if (!value) throw new Error("Business provider missing");
+  return value;
 }

@@ -5,14 +5,23 @@ import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { LocaleProvider } from "./i18n/LocaleProvider";
 import { useLocale } from "./i18n/locale";
+import { createLiveServices } from "./lib/liveServices";
 import "./styles/app.css";
+
+const services = (() => {
+  try {
+    return createLiveServices();
+  } catch {
+    return null;
+  }
+})();
 
 function Root() {
   const { t } = useLocale();
   return (
     <ErrorBoundary message={t.error}>
       <BrowserRouter>
-        <App />
+        <App services={services} />
       </BrowserRouter>
     </ErrorBoundary>
   );
