@@ -1,0 +1,27 @@
+:root {
+  --lime: #b8ef80;
+  --lime-active: #a3e85b;
+  --sage: #d5e5c9;
+  --bg: #edf2f5;
+  --surface: #fff;
+  --ink: #171c18;
+  --muted: #59635e;
+  --border: #e1e7e4;
+  --nav: #222720;
+  --success: #28643d;
+  --warning: #85540d;
+  --error: #a83232;
+  --info: #315c83;
+  --disabled: #87918b;
+  --radius: 22px;
+  --input-radius: 16px;
+  --shadow: 0 4px 20px #24392b0a;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font: Manrope, "Noto Sans Tamil", system-ui, sans-serif;
+}

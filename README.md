@@ -1,3 +1,58 @@
+# Kural Business
+
+## V0.12 — Production foundation
+
+V0.12 adds a React, strict TypeScript, Vite and Tailwind workspace. The five-tab shell, English/Tamil language selection, reusable UI components, route guards and financial utilities are available for review. The workspace shows the status of each pending module and contains no business records. The functional V0.11 reference remains at the repository root.
+
+### Run the V0.12 workspace
+
+Use Node.js 22.13+ on the 22.x line or Node.js 24+.
+
+```sh
+cd apps/web
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/`. The review routes are `/`, `/parties`, `/bills`, `/items` and `/more`. Onboarding entry points are `/splash`, `/language`, `/login` and `/verify`. Business setup, selection and logout routes sit behind the session guard. Live authentication is unavailable in this release.
+
+The app runs without an environment file. `apps/web/.env.example` lists the future Supabase HTTPS URL and browser publishable key variables. Never place a service-role key, secret key or database credential in any `VITE_*` variable. The Supabase client factory is prepared for the next phase.
+
+### Run the V0.11 reference on its own origin
+
+From the repository root, serve a copy containing only the legacy assets.
+
+```sh
+reference_dir=$(mktemp -d)
+cp index.html app.js config.js style.css sw.js manifest.webmanifest icon-192.png icon-512.png "$reference_dir/"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$reference_dir"
+```
+
+Open `http://127.0.0.1:8080/` for the reference. Use separate origins for deployed builds too. The legacy service worker has root scope on its origin, and browser storage is scoped by origin. The React build ships without a service worker and stores only its language preference under `kural-production:locale`. Use the V0.11 reference with demo data only.
+
+### Project layout and checks
+
+- `apps/web/src/app` contains the route tree and error boundary.
+- `components`, `styles` and `i18n` contain reusable controls, V0.11 design tokens and bilingual labels.
+- `features` contains the workspace, authentication and business-selection scaffolding.
+- `domain` contains exact paise and thousandth-quantity calculations, pricing, transaction draft validation and chronological stock checks.
+- `lib` contains service contracts and the Supabase client factory.
+
+From the root, run `node test-items.cjs` for V0.11. From `apps/web`, run:
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+### Next implementation task
+
+Wire Supabase Auth in staging, then add business membership, owner onboarding and RLS before exposing business data. Implement atomic, idempotent manual posting with auditable reversals, historical financial and stock validation, integer paise, advances, oldest-unpaid-first or manual invoice allocation, and basic non-GST receipts. New shops start empty. Leave V0.11 data in its reference environment. Statutory GST invoices and AI voice are later phases.
+
+---
+
 # Kural Business V0.2
 Local demo; never enter real financial data. Run `python -m http.server 8080` in this folder and open http://localhost:8080. HTTPS required for installation outside localhost. Existing v1 local storage is reused on the same origin. Back up demo data before changing versions.
 

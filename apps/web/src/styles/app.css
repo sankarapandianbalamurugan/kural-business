@@ -1,0 +1,213 @@
+@import "tailwindcss" source("../");
+@import "./tokens.css";
+
+@theme inline {
+  --color-primary: var(--lime);
+  --color-secondary: var(--sage);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --font-sans: var(--font);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.55 var(--font);
+}
+.site-header,
+main,
+.dock {
+  max-width: 540px;
+  margin-inline: auto;
+}
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  gap: var(--space-3);
+}
+.site-header strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+main {
+  padding: 0 20px 160px;
+}
+h1 {
+  font-size: 32px;
+  line-height: 1.22;
+  font-weight: 500;
+  letter-spacing: -1.1px;
+  margin: 22px 0 18px;
+}
+h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650;
+  margin-block: 8px 12px;
+}
+p {
+  margin: 8px 0;
+}
+main a:not(.button) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid #ffffff80;
+  border-radius: var(--radius);
+  padding: 18px;
+  margin: 12px 0;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.card--primary {
+  background: var(--lime);
+  border: 0;
+}
+.card--sage {
+  background: var(--sage);
+  border: 0;
+}
+.button,
+input {
+  min-height: 46px;
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  padding: var(--space-3);
+  background: var(--surface);
+  color: inherit;
+  max-width: 100%;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 999px;
+  font-weight: 550;
+}
+.button.primary {
+  background: var(--lime);
+  border-color: transparent;
+}
+.button:hover {
+  filter: brightness(0.97);
+}
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+}
+.field input:disabled {
+  background: var(--bg);
+}
+:where(a, button, input):focus-visible {
+  outline: 3px solid #527b36;
+  outline-offset: 2px;
+}
+.dock {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  background: #ffffffed;
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px;
+  gap: 3px;
+  box-shadow: 0 5px 25px #24392b18;
+  backdrop-filter: blur(12px);
+  z-index: 5;
+}
+.dock a {
+  font-size: 11px;
+  padding: 8px 4px;
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-direction: column;
+  text-align: center;
+  line-height: 1.2;
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+}
+.dock a[aria-current="page"] {
+  color: white;
+  background: var(--nav);
+}
+.icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.floating-action {
+  position: fixed;
+  right: max(20px, calc((100% - 520px) / 2));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px);
+  width: 52px;
+  height: 52px;
+  box-shadow: var(--shadow);
+}
+dialog {
+  position: fixed;
+  margin: auto;
+  max-width: min(calc(100% - 24px), 520px);
+  width: 100%;
+  padding: 18px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: #171c1866;
+}
+dialog.sheet {
+  margin-block: auto max(12px, env(safe-area-inset-bottom));
+}
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (min-width: 760px) {
+  main,
+  .site-header {
+    max-width: 680px;
+  }
+  main {
+    padding-inline: 28px;
+  }
+  .dock {
+    max-width: 520px;
+  }
+}
+@media (max-width: 350px) {
+  main {
+    padding-inline: 12px;
+  }
+  .dock a {
+    font-size: 10px;
+  }
+  .card {
+    padding: 12px;
+  }
+}
