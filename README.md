@@ -4,6 +4,10 @@
 
 The React app starts with a branded splash while Supabase restores the session. On a first visit, users choose English or Tamil, then sign in with a real SMS OTP. A verified user without a shop goes to onboarding. Returning users open an authorized shop or choose one from the shop picker. The workspace uses the V0.11 colors, controls and five-menu navigation. Only authentication, onboarding and shop selection work against the backend in this release. The remaining workspace modules show their migration status.
 
+### Temporary development email login
+
+Set `VITE_ENABLE_DEV_EMAIL_LOGIN=true` in the development app's environment and restart or rebuild the app. Signed-out users then land on **Email login** and can choose **Mobile login** to use the existing OTP flow. Leave the flag unset or false in other builds. Email login uses Supabase's password sign-in for an existing, confirmed development account. Account creation stays with the project administrator. The same session, business onboarding function and RLS policies apply to both login methods. An SMS provider is unnecessary for this development flow.
+
 ### Run locally or in Codex Cloud
 
 Use Node.js 22.13+ on the 22.x line or Node.js 24+.

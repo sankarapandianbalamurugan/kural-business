@@ -26,6 +26,7 @@ export type BusinessInput = {
 export interface AuthService {
   restore(): Promise<string | null>;
   subscribe(handler: (userId: string | null) => void): () => void;
+  signInWithPassword(email: string, password: string): Promise<void>;
   requestOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, code: string): Promise<void>;
   signOut(): Promise<void>;

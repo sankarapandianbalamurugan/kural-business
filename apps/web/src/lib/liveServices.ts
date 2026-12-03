@@ -17,6 +17,14 @@ export function createLiveServices(): Services | null {
         });
         return () => data.subscription.unsubscribe();
       },
+      async signInWithPassword(email, password) {
+        const { data, error } = await client.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        if (!data.session) throw new Error("Session missing");
+      },
       async requestOtp(phone) {
         const { error } = await client.auth.signInWithOtp({
           phone,

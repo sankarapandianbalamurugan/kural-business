@@ -14,7 +14,7 @@ export function isOtp(value: string) {
 
 export function authError(
   error: unknown,
-  step: "send" | "verify" | "logout",
+  step: "send" | "verify" | "logout" | "password",
 ): keyof typeof en {
   const detail = error && typeof error === "object" ? error : {};
   const code = "code" in detail ? detail.code : null;
@@ -41,6 +41,7 @@ export function authError(
     (code === "invalid_otp" || code === "validation_failed")
   )
     return "otpInvalid";
+  if (step === "password") return "emailSignInError";
   return step === "send"
     ? "otpSendError"
     : step === "verify"

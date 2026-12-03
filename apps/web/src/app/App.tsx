@@ -15,6 +15,7 @@ import {
   OtpVerification,
   Splash,
 } from "../features/auth/routes";
+import { EmailLogin } from "../features/auth/EmailLogin";
 import { Startup } from "../features/auth/layout";
 import { SessionProvider } from "../features/auth/SessionProvider";
 import { useSession } from "../features/auth/session";
@@ -29,14 +30,26 @@ import { sections } from "../features/workspace/sections";
 import { useLocale } from "../i18n/locale";
 import type { BusinessService, Services } from "../lib/services";
 
-function ProtectedSession({ businesses }: { businesses?: BusinessService }) {
+function ProtectedSession({
+  businesses,
+  emailLogin,
+}: {
+  businesses?: BusinessService;
+  emailLogin: boolean;
+}) {
   const { state } = useSession();
   const { hasChosen, t } = useLocale();
   const location = useLocation();
   if (state.status === "loading") return <Startup message={t.loading} />;
   if (!hasChosen) return <Navigate to="/language" replace />;
   if (state.status !== "authenticated" || !businesses) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to={emailLogin ? "/login/email" : "/login"}
+        state={{ from: location.pathname }}
+        replace
+      />
+    );
   }
   return (
     <BusinessProvider
@@ -49,7 +62,13 @@ function ProtectedSession({ businesses }: { businesses?: BusinessService }) {
   );
 }
 
-export function App({ services = null }: { services?: Services | null }) {
+export function App({
+  services = null,
+  emailLogin = false,
+}: {
+  services?: Services | null;
+  emailLogin?: boolean;
+}) {
   const { t } = useLocale();
   return (
     <SessionProvider service={services?.auth ?? null}>
@@ -59,10 +78,21 @@ export function App({ services = null }: { services?: Services | null }) {
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route element={<AuthFlow />}>
-          <Route path="/login" element={<MobileLogin />} />
+          <Route
+            path="/login"
+            element={<MobileLogin emailLogin={emailLogin} />}
+          />
+          {emailLogin && <Route path="/login/email" element={<EmailLogin />} />}
           <Route path="/verify" element={<OtpVerification />} />
         </Route>
-        <Route element={<ProtectedSession businesses={services?.businesses} />}>
+        <Route
+          element={
+            <ProtectedSession
+              businesses={services?.businesses}
+              emailLogin={emailLogin}
+            />
+          }
+        >
           <Route path="/onboarding" element={<BusinessOnboarding />} />
           <Route path="/businesses" element={<BusinessSelection />} />
           <Route path="/logout" element={<LogoutRoute />} />

@@ -82,4 +82,14 @@ export const ta: Record<keyof typeof en, string> = {
   category_wholesale: "மொத்த விற்பனை",
   category_retail: "சில்லறை விற்பனை",
   category_other: "மற்றவை",
+  emailLogin: "மின்னஞ்சல் உள்நுழைவு",
+  emailLoginDescription:
+    "உங்கள் சோதனைக் கணக்கின் மின்னஞ்சல் மற்றும் கடவுச்சொல்லைப் பயன்படுத்தவும்.",
+  emailLoginUnavailable:
+    "மின்னஞ்சல் உள்நுழைவு கிடைக்கவில்லை. அமைப்பைச் சரிபார்க்கவும் அல்லது உதவியை அணுகவும்.",
+  emailAddress: "மின்னஞ்சல் முகவரி",
+  password: "கடவுச்சொல்",
+  signIn: "உள்நுழைக",
+  emailSignInError:
+    "உள்நுழைய முடியவில்லை. மின்னஞ்சல் மற்றும் கடவுச்சொல்லைச் சரிபார்த்து மீண்டும் முயலவும்.",
 };

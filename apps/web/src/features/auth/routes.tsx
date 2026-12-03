@@ -89,7 +89,7 @@ export function AuthFlow() {
   );
 }
 
-export function MobileLogin() {
+export function MobileLogin({ emailLogin = false }: { emailLogin?: boolean }) {
   const { t } = useLocale();
   const { service } = useSession();
   const { challenge, setChallenge } = useOutletContext<ChallengeContext>();
@@ -161,6 +161,11 @@ export function MobileLogin() {
         </Button>
       </form>
       <div className="access-links">
+        {emailLogin && (
+          <Link to="/login/email" state={location.state}>
+            {t.emailLogin}
+          </Link>
+        )}
         <Link to="/terms">{t.terms}</Link>
         <Link to="/privacy">{t.privacy}</Link>
       </div>

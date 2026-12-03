@@ -80,4 +80,13 @@ export const en = {
   category_wholesale: "Wholesale",
   category_retail: "Retail",
   category_other: "Other",
+  emailLogin: "Email login",
+  emailLoginDescription: "Use your development account email and password.",
+  emailLoginUnavailable:
+    "Email sign-in is unavailable. Check the Supabase configuration or contact support.",
+  emailAddress: "Email address",
+  password: "Password",
+  signIn: "Sign in",
+  emailSignInError:
+    "We could not sign you in. Check your email and password and try again.",
 } as const;

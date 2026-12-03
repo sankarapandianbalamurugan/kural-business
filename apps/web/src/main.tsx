@@ -21,7 +21,10 @@ function Root() {
   return (
     <ErrorBoundary message={t.error}>
       <BrowserRouter>
-        <App services={services} />
+        <App
+          services={services}
+          emailLogin={import.meta.env.VITE_ENABLE_DEV_EMAIL_LOGIN === "true"}
+        />
       </BrowserRouter>
     </ErrorBoundary>
   );

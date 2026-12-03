@@ -39,6 +39,11 @@ function fixture({
           listener = undefined;
         };
       }),
+      signInWithPassword: vi.fn<Services["auth"]["signInWithPassword"]>(
+        async () => {
+          emit(userId);
+        },
+      ),
       requestOtp: vi.fn<Services["auth"]["requestOtp"]>(async () => {}),
       verifyOtp: vi.fn<Services["auth"]["verifyOtp"]>(async () => {
         emit(userId);
@@ -55,11 +60,11 @@ function fixture({
   return { services, emit };
 }
 
-function renderAt(path: string, services?: Services) {
+function renderAt(path: string, services?: Services, emailLogin = false) {
   return render(
     <LocaleProvider>
       <MemoryRouter initialEntries={[path]}>
-        <App services={services} />
+        <App services={services} emailLogin={emailLogin} />
       </MemoryRouter>
     </LocaleProvider>,
   );
@@ -284,4 +289,55 @@ it("unmounts private workspace state on session expiry", async () => {
   await act(async () => emit(null));
   await screen.findByRole("heading", { name: "Mobile login" });
   expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+it("keeps email login disabled by default", async () => {
+  renderAt("/", fixture({ user: null }).services);
+  expect(
+    await screen.findByRole("heading", { name: "Mobile login" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Email login" })).toBeNull();
+});
+
+it("uses the same business onboarding after real-auth adapter sign-in", async () => {
+  const { services } = fixture({ user: null, shops: [] });
+  renderAt("/", services, true);
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "designer@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test fixture only" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(
+    await screen.findByRole("heading", { name: "Set up your business" }),
+  ).toBeTruthy();
+  expect(services.auth.signInWithPassword).toHaveBeenCalledWith(
+    "designer@example.test",
+    "test fixture only",
+  );
+  expect(services.auth.requestOtp).not.toHaveBeenCalled();
+});
+
+it("makes failed email sign-in generic and keeps mobile OTP reachable", async () => {
+  const { services } = fixture({ user: null });
+  services.auth.signInWithPassword.mockRejectedValueOnce({
+    code: "email_not_confirmed",
+    message: "provider detail",
+  });
+  renderAt("/", services, true);
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "designer@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test fixture only" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Check your email and password",
+  );
+  expect(screen.queryByText("provider detail")).toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: "Mobile login" }));
+  expect(await screen.findByRole("button", { name: "Get OTP" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Email login" })).toBeTruthy();
 });
