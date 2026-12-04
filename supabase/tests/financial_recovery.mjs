@@ -104,7 +104,13 @@ assert.deepEqual(outcomes[0], outcomes[1]);
 assert.equal(outcomes[0].state, "posted");
 assert.equal(await acknowledge(request), true);
 assert.deepEqual(await submit(request), outcomes[0]);
-assert.deepEqual(await stage(request === a.p_request ? a : b), outcomes[0]);
+const completed = request === a.p_request ? a : b;
+assert.deepEqual(await stage(completed), outcomes[0]);
+assert.deepEqual(
+  await stage({ ...completed, p_generation: request }),
+  outcomes[0],
+);
+assert.deepEqual(await status(), { state: "none", generation: request });
 const late = await stage(request === a.p_request ? b : a);
 assert.deepEqual(late, { state: "none", generation: request });
 const stale = makeAttempt(request, "0".repeat(64));

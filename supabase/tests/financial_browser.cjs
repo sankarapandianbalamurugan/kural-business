@@ -99,11 +99,26 @@ const rpc = (name, body, expected = 200) =>
   async function direct(payload) {
     const p = { p_business: shop, p_payload: payload };
     const q = await rpc("preview_financial_transaction", p);
-    return rpc("post_financial_transaction", {
+    const slot = await rpc("financial_submission_status", { p_business: shop });
+    assert.equal(slot.state, "none");
+    const request = randomUUID();
+    const staged = await rpc("stage_financial_submission", {
       ...p,
-      p_request: randomUUID(),
+      p_request: request,
       p_confirmation: q.confirmation,
+      p_generation: slot.generation,
     });
+    assert.equal(staged.request, request);
+    const outcome = await rpc("submit_staged_financial_transaction", {
+      p_business: shop,
+      p_request: request,
+    });
+    assert.equal(outcome.state, "posted");
+    await rpc("acknowledge_financial_submission", {
+      p_business: shop,
+      p_request: request,
+    });
+    return outcome.result;
   }
   const launch = () =>
     chromium.launch({

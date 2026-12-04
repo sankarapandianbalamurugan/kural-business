@@ -1,4 +1,4 @@
-// Run against a disposable Docker PostgreSQL container after all migrations.
+// Run against a disposable Docker PostgreSQL container after migration 003 and before migration 005.
 // Uses synthetic accounts and committed fixtures to exercise independent sessions.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";

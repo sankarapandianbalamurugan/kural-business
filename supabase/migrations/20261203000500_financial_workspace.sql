@@ -1,5 +1,10 @@
 begin;
 
+-- Only the staged wrapper's owner may call the posting primitive.
+alter function public.post_financial_transaction(uuid,uuid,jsonb,text) set schema kural_private;
+revoke all on function kural_private.post_financial_transaction(uuid,uuid,jsonb,text)
+  from public, anon, authenticated, service_role;
+
 -- Pending submissions are private operational state. The posting journal stays immutable.
 create table kural_private.financial_pending (
   business_id uuid not null references public.businesses(id),
@@ -65,6 +70,15 @@ begin
      or jsonb_typeof(p_payload) is distinct from 'object' or octet_length(p_payload::text) > 65536 then
     raise exception 'Invalid reviewed submission' using errcode = '22023';
   end if;
+  select * into receipt from kural_private.financial_requests
+    where business_id = p_business and actor_id = actor and request_id = p_request;
+  if found then
+    if receipt.fingerprint <> sha256(convert_to(jsonb_build_array(p_payload,p_confirmation)::text,'UTF8')) then
+      raise exception 'Posting request already used by a different input' using errcode = '22023';
+    end if;
+    return jsonb_build_object('state','posted','request',p_request,
+      'result',kural_private.financial_result(p_business,receipt.transaction_id));
+  end if;
   -- An unresolved or unacknowledged submission occupies the actor's slot.
   -- Competing tabs never replace it or make a second posting from that slot.
   if p_generation is null then
@@ -83,6 +97,8 @@ begin
     if receipt.fingerprint <> sha256(convert_to(jsonb_build_array(p_payload,p_confirmation)::text,'UTF8')) then
       raise exception 'Posting request already used by a different input' using errcode = '22023';
     end if;
+    update kural_private.financial_pending set state = 'posted', payload = null, confirmation = null
+      where business_id = p_business and actor_id = actor and request_id = p_request and state = 'pending';
     return jsonb_build_object('state','posted','request',p_request,
       'result',kural_private.financial_result(p_business,receipt.transaction_id));
   end if;
@@ -110,7 +126,7 @@ begin
   end if;
   if pending.state = 'pending' then
     begin
-      perform public.post_financial_transaction(p_business,p_request,pending.payload,pending.confirmation);
+      perform kural_private.post_financial_transaction(p_business,p_request,pending.payload,pending.confirmation);
       update kural_private.financial_pending set state = 'posted', payload = null, confirmation = null
         where business_id = p_business and actor_id = actor;
     exception when sqlstate 'PT409' then
