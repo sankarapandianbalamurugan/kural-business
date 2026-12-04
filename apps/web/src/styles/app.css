@@ -821,3 +821,33 @@ main:has(.catalog-page) ~ .floating-action[aria-expanded] {
     align-items: stretch;
   }
 }
+
+.voice-indicator {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin: var(--space-3) auto var(--space-5);
+  border: 8px solid var(--lime);
+  border-radius: 50%;
+  background: var(--soft-sage);
+}
+.voice-indicator[data-recording="true"] {
+  border-color: var(--lime-active);
+  background: var(--lime);
+}
+.voice-indicator .icon {
+  width: 34px;
+  height: 34px;
+}
+.voice-capture > form {
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.voice-status {
+  background: var(--soft-warning);
+  color: var(--warning);
+  padding: var(--space-3);
+  border-radius: var(--input-radius);
+}

@@ -1,3 +1,4 @@
+import { Icon } from "../../components/Icon";
 import { useSession } from "../auth/session";
 import {
   useCallback,
@@ -237,7 +238,7 @@ export function VoicePage({
           )
         : [];
   return (
-    <section className="finance-page">
+    <section className="finance-page voice-page">
       <h1>{label("entry")}</h1>
       <Link to="/">{label("manual")}</Link>
       {canWrite && (
@@ -250,11 +251,19 @@ export function VoicePage({
         </Card>
       ) : null}
       {canWrite && data?.settings.enabled && (
-        <Card>
+        <Card className="voice-capture">
+          <div
+            className="voice-indicator"
+            data-recording={microphone.state === "recording"}
+            aria-hidden="true"
+          >
+            <Icon name="mic" />
+          </div>
           <p>{label("privacy")}</p>
           <div className="access-links">
             {microphone.state === "idle" && (
               <Button
+                primary
                 disabled={processing}
                 onClick={() => void microphone.start()}
               >
@@ -262,7 +271,7 @@ export function VoicePage({
               </Button>
             )}
             {microphone.state === "recording" && (
-              <Button onClick={microphone.stop}>
+              <Button primary onClick={microphone.stop}>
                 {label("stop")} · {microphone.seconds}s
               </Button>
             )}
@@ -323,7 +332,11 @@ export function VoicePage({
               </Button>
             </p>
           )}
-          {status && <p role="alert">{label(status)}</p>}
+          {status && (
+            <p className="voice-status" role="alert">
+              {label(status)}
+            </p>
+          )}
         </Card>
       )}
       {canWrite && draft && (
