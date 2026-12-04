@@ -1,3 +1,5 @@
+import { CostingPage } from "../features/finance/CostingPage";
+import { DetailedReports } from "../features/finance/DetailedReports";
 import { AnalyticsPage } from "../features/finance/Analytics";
 import {
   FinanceSummary,
@@ -156,6 +158,20 @@ export function App({
               )}
               {services?.finance && services.catalog && (
                 <>
+                  <Route
+                    path="/finance/report-details"
+                    element={
+                      <DetailedReports
+                        service={services.finance}
+                        catalog={services.catalog}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/finance/costing"
+                    element={<CostingPage service={services.finance} />}
+                  />
+
                   <Route
                     path="/finance/summary"
                     element={<FinanceSummary service={services.finance} />}

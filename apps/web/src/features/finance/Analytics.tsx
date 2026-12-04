@@ -70,6 +70,13 @@ export function AnalyticsPage({
   );
   const records = useRecords(load);
   const data = records.rows[0];
+  const alerts = useRecords(
+    useCallback(
+      async (signal: AbortSignal) =>
+        report ? [] : [await service.alertCount(shop, signal)],
+      [service, shop, report],
+    ),
+  );
   const totals = !invalid && data ? data.periods[period] : null;
   return (
     <section className="finance-page">
@@ -97,6 +104,12 @@ export function AnalyticsPage({
               ]}
             />
             <Link to="/finance/reports">{label("reports")}</Link>
+            <p>
+              <Link to="/finance/report-details?report=alerts">
+                {label("stockAlerts")}
+                {alerts.status === "ready" ? ` (${alerts.rows[0]})` : ""}
+              </Link>
+            </p>
           </>
         )}
         <label className="field">
@@ -150,6 +163,14 @@ export function AnalyticsPage({
           </>
         )}
       </Card>
+      {report && (
+        <Card>
+          <div className="access-links">
+            <Link to="/finance/report-details">{label("reportDetails")}</Link>
+            <Link to="/finance/costing">{label("costing")}</Link>
+          </div>
+        </Card>
+      )}
       {!report && (
         <>
           <FinanceLinks />

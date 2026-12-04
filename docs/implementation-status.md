@@ -14,10 +14,10 @@ Updated for the first V0.16 milestone. Hosted production is V0.14. The V0.15 hos
 | Opening balances/stock, cash/credit/partial sales, purchases, collections, supplier payments, FIFO/manual allocation, advances and expenses | Verified locally | V0.15 SQL, browser and reconciliation. |
 | Bills, transaction details and stock/party movement histories | Verified locally | V0.16 adds bounded pages. Search and filters apply on the server for Bills. Long histories still have server-side window calculations. |
 | Home dashboard and period financial totals | Verified locally | Business-scoped SQL, V0.16 browser and benchmark. Amounts are returned as integer-paise strings. |
-| Detailed sales, purchases and expense report exports | Partially implemented | Period totals CSV exists. Filtered row-level exports and dedicated detail reports remain. |
-| Customer/supplier outstanding and stock quantity reports | Partially implemented | Existing party balances, ledgers and item quantity views are live. Dedicated filtering and CSV exports remain. |
-| Low-stock alerts | Not started | A reorder threshold and where alerts should appear need definition. |
-| Inventory costing and profit | Not started | Valuation, opening cost, returns and applicable tax treatment require an approved accounting method. |
+| Detailed sales, purchases, receipts, supplier payments, expenses, cash flow and reversals | Verified locally | Date, party, item and type filters where applicable. Full filtered CSV, current bill balances clearly labeled. |
+| Customer/supplier outstanding and stock reports | Verified locally | Current outstanding and stock snapshots, dated stock movements and filtered CSV. |
+| Low-stock alerts | Verified locally | Owner/manager item-level optional decimal threshold persists. Movement-derived counts and item links are available. |
+| Inventory costing and gross profit | Verified locally | Moving weighted average replay. Missing opening costs, taxed purchases with unknown recoverability, amount-only sales and unsafe reversals affect coverage. No statutory or operating profit claim. |
 | AI voice, ambiguity and provider workflow | Not started | No real API integration. Provider evaluation and credentials are needed before live verification. |
 | GST tax invoices, PDF, WhatsApp and printing | Not started | Existing posted details are ordinary bills. No GST compliance claim. |
 | Business settings and shop profile | Partially implemented | Onboarding persists details and defaults. Profile editing, logo, preferences and billing behavior remain. |
@@ -44,3 +44,25 @@ Sales, purchases, payment collections, supplier payments and expenses show autho
 The isolated GoTrue/PostgREST browser suite passed sign-in, financial workflow regression, dashboard navigation, custom-period report reconciliation, and rejection of another business's dashboard request. TypeScript, lint, the production build and 30 application tests passed. Migration 006 ran on the isolated application database and on a separate local benchmark database.
 
 On the 20,000-transaction synthetic benchmark, a single local authenticated sample measured about 953 ms for the old deep-offset Bills query, 2.1 ms for a 51-row cursor query at a comparable depth and 106 ms for a custom dashboard query over the full fixture history. The custom purchase total reconciled to 1,000,000 paise. These are PostgreSQL execution times only. Production workload measurements are pending.
+
+## V0.16 completion
+
+Migration 007 adds optional item thresholds, an invoker stock alert view and invoker detail/export RPCs. Exports use one database snapshot, omit internal identifiers, preserve Tamil/English text and neutralize formula-like text. More than 25,000 matching rows returns an explicit error requiring narrower filters. Outstanding and stock summary reports show current balances. Stock movements and financial activity use business dates. Period totals and item-filtered figures use posted line values and reversals. The detailed list is paged; the export is independent of the active page.
+
+Migration 008 adds invoker, read-only costing reports. The rules and coverage limits are in [the costing policy](v0.16-costing.md). Book values recompute after backdated postings. Unknown costs suppress complete profit or valuation. Missing bill references show the first 50 and the coverage counts reflect all relevant transactions. Operating results remain unavailable pending expense coverage rules. Taxed purchases need recoverability evidence before they can contribute known inventory cost.
+
+Verification in disposable PostgreSQL and isolated Supabase covered weighted-average costing, discounted purchases, tax-exclusive revenue, fractional sales, unknown opening costs, taxed-purchase uncertainty, amount-only sales, backdated replay, stock thresholds, expense and financial reconciliation, sale/purchase reversals, filter accuracy and cross-shop access denial. Browser coverage includes the detailed report, a downloaded CSV, unavailable costing, and the existing transaction and recovery flows. The 20,000-row local export and valuation reconciled. The benchmark measures database execution only and can be repeated with `supabase/tests/financial_reporting_performance.sql`.
+
+Hosted migrations, backup/restore verification and production deployment remain separate gates. V0.17 has a [plan](v0.17-voice-plan.md) and no live provider integration.
+
+Comparable final local PostgreSQL sample on the expanded 20,000-row fixture:
+
+| Query | Execution |
+| --- | ---: |
+| Bills deep offset | 925 ms |
+| Bills deep cursor, 51 rows | 1.9 ms |
+| Dashboard across full fixture | 92 ms |
+| Detailed export, 20,000 rows | 2.78 s |
+| Inventory replay across full fixture | 1.22 s |
+
+The earlier costing query was cancelled during the large-fixture run. The final query groups line costs in a single pass and joins sale reversals and tax records before calculating outputs. No persisted cost cache or financial write is introduced.

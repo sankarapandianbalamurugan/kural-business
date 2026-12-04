@@ -16,6 +16,41 @@ import type {
   TransactionKind,
 } from "./model";
 
+export type ReportRow = {
+  reference: string | null;
+  business_date: string | null;
+  transaction_type: string | null;
+  name: string | null;
+  unit: string | null;
+  quantity_thousandths: string | null;
+  total_paise: string | null;
+  paid_paise: string | null;
+  outstanding_paise: string | null;
+  cash_paise: string | null;
+  status: string | null;
+  tax_paise: string | null;
+  discount_paise: string | null;
+};
+export type ReportFilters = {
+  p_business: string;
+  p_report: string;
+  p_from: string | null;
+  p_to: string | null;
+  p_party: string | null;
+  p_item: string | null;
+  p_kind: string | null;
+};
+export type CostReport = {
+  sales_count: number;
+  covered_count: number;
+  gross_profit_paise: string | null;
+  revenue_paise: string;
+  covered_cogs_paise: string;
+  inventory_paise: string | null;
+  unknown_items: number;
+  cost_exceptions: number;
+  uncovered_references: string[];
+};
 export type AnalyticsTotals = {
   starts: string;
   ends: string;
@@ -55,6 +90,22 @@ export type Detail = {
   allocations: { bill_id: string; delta_paise: number }[];
 };
 export interface FinanceService {
+  reportRows(
+    filters: ReportFilters,
+    offset: number,
+    signal: AbortSignal,
+  ): Promise<ReportRow[]>;
+  exportReport(
+    filters: ReportFilters,
+    signal: AbortSignal,
+  ): Promise<{ rows?: ReportRow[]; too_large?: boolean }>;
+  costReport(
+    shop: string,
+    from: string,
+    to: string,
+    signal: AbortSignal,
+  ): Promise<CostReport>;
+  alertCount(shop: string, signal: AbortSignal): Promise<number>;
   dashboard(
     shop: string,
     from: string,
@@ -156,6 +207,42 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
     return data as unknown as Submission;
   }
   return {
+    async reportRows(filters, offset, signal) {
+      const { data, error } = await client
+        .rpc("financial_report_rows", { ...filters, p_offset: offset })
+        .abortSignal(signal);
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("Invalid report rows");
+      return data as ReportRow[];
+    },
+    async exportReport(filters, signal) {
+      const { data, error } = await client
+        .rpc("financial_report_export", filters)
+        .abortSignal(signal);
+      if (error || !data) throw error ?? new Error("Missing export");
+      return data as unknown as { rows?: ReportRow[]; too_large?: boolean };
+    },
+    async costReport(shop, from, to, signal) {
+      const { data, error } = await client
+        .rpc("inventory_cost_report", {
+          p_business: shop,
+          p_from: from,
+          p_to: to,
+        })
+        .abortSignal(signal);
+      if (error || !data) throw error ?? new Error("Missing cost report");
+      return data as unknown as CostReport;
+    },
+    async alertCount(shop, signal) {
+      const { count, error } = await client
+        .from("financial_stock_alerts")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", shop)
+        .in("status", ["low", "out"])
+        .abortSignal(signal);
+      if (error) throw error;
+      return count ?? 0;
+    },
     async dashboard(shop, from, to, signal) {
       const { data, error } = await client
         .rpc("financial_dashboard", {

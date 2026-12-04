@@ -517,6 +517,33 @@ const rpc = (name, body, expected = 200) =>
     assert.equal(statement.periods.custom.inflow, "8000");
     assert.equal(statement.periods.custom.outflow, "8000");
     assert.equal(statement.periods.custom.reversals, 1);
+    stage = "detailed report, CSV and cost coverage";
+    await page.goto(ui + "/finance/report-details?report=expense");
+    await heading("Detailed reports").waitFor();
+    await input("Date range").selectOption("custom");
+    await input("From date").fill("2026-01-22");
+    await input("To date").fill("2026-01-23");
+    await page.getByText(/KB-.*2026-01-22/).waitFor();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Export report CSV").click(),
+    ]);
+    assert.equal(download.suggestedFilename(), "kural-expense.csv");
+    const csv = require("node:fs").readFileSync(await download.path(), "utf8");
+    assert.match(csv, /2026-01-22/);
+    assert.match(csv, /2026-01-23/);
+    assert.doesNotMatch(csv, /[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    await page.goto(ui + "/finance/costing");
+    await heading("Inventory valuation and gross profit").waitFor();
+    await input("Date range").selectOption("custom");
+    await input("From date").fill("2026-01-10");
+    await input("To date").fill("2026-01-25");
+    await page
+      .getByText("Unavailable — incomplete costing", { exact: true })
+      .first()
+      .waitFor();
+    await page.goto(ui + "/finance/report-details?report=alerts");
+    await heading("Detailed reports").waitFor();
     const scope = "business_id=eq." + shop;
     const rows = await call("/rest/v1/financial_summary?" + scope);
     assert.equal(rows[0].expense_paise, "0");

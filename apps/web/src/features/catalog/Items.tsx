@@ -1,5 +1,5 @@
 import type { FinanceService } from "../finance/service";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
@@ -97,7 +97,8 @@ export function ItemsPage({
   );
   const records = useRecords(load);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(params.get("item"));
   const [form, setForm] = useState<"new" | "edit" | "import" | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [importRows, setImportRows] = useState<ItemInput[]>([]);
@@ -189,6 +190,18 @@ export function ItemsPage({
                     {label("unitLocked")}
                   </p>
                 </>
+              )}
+              {finance && (
+                <Field
+                  name="lowStock"
+                  label={financeLabel("lowStockThreshold")}
+                  inputMode="decimal"
+                  defaultValue={
+                    item?.low_stock_thousandths == null
+                      ? ""
+                      : String(item.low_stock_thousandths / 1000)
+                  }
+                />
               )}
               <datalist id="catalog-units">
                 {[

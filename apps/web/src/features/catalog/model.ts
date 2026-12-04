@@ -1,4 +1,4 @@
-import { parsePaise } from "../../domain/amounts";
+import { parsePaise, parseQuantity } from "../../domain/amounts";
 import { calculateUnitPrice } from "../../domain/pricing";
 import { normalizeIndianMobile } from "../auth/phone";
 
@@ -26,6 +26,7 @@ export type ItemInput = {
   purchase_discount_mode: "fixed" | "percent";
   sale_discount: number;
   purchase_discount: number;
+  low_stock_thousandths?: number | null;
 };
 export type Item = ItemInput & { id: string; has_stock_movements?: boolean };
 
@@ -94,7 +95,18 @@ export function readItem(fields: {
   if (!name || name.length > 120 || !unit || unit.length > 30) return null;
   const sale = parsePricing(fields, "sale");
   const purchase = parsePricing(fields, "purchase");
-  if (!sale || !purchase) return null;
+  const field = fields.get("lowStock");
+  const threshold =
+    field == null || !String(field).trim()
+      ? null
+      : parseQuantity(String(field));
+  if (
+    !sale ||
+    !purchase ||
+    (field != null && String(field).trim() && threshold === null) ||
+    (threshold !== null && threshold > 1_000_000_000n)
+  )
+    return null;
   return {
     name,
     unit,
@@ -108,6 +120,9 @@ export function readItem(fields: {
     purchase_discount_mode: purchase.discountMode,
     sale_discount: sale.discount,
     purchase_discount: purchase.discount,
+    ...(field != null
+      ? { low_stock_thousandths: threshold === null ? null : Number(threshold) }
+      : {}),
   };
 }
 

@@ -1,6 +1,55 @@
 import { useLocale } from "../../i18n/locale";
 
 const text = {
+  reportDetails: ["Detailed reports", "விரிவான அறிக்கைகள்"],
+  lowStockThreshold: [
+    "Low-stock threshold (optional, in item units)",
+    "குறைந்த இருப்பு வரம்பு (விருப்பம், பொருள் அலகுகளில்)",
+  ],
+  stockAlerts: ["Stock alerts", "இருப்பு எச்சரிக்கைகள்"],
+  low: ["Low stock", "குறைந்த இருப்பு"],
+  out: ["Out of stock", "இருப்பு இல்லை"],
+  exportReady: ["CSV download started.", "CSV பதிவிறக்கம் தொடங்கியது."],
+  exportEmpty: ["There are no rows to export.", "ஏற்றுமதி செய்ய பதிவுகள் இல்லை."],
+  exportLarge: [
+    "Export exceeds 25,000 rows. Narrow the filters and try again.",
+    "25,000 பதிவுகளுக்கு மேல் உள்ளன. வடிகட்டிகளைச் சுருக்கி மீண்டும் முயல்க.",
+  ],
+  exportError: [
+    "Could not export the report.",
+    "அறிக்கையை ஏற்றுமதி செய்ய முடியவில்லை.",
+  ],
+  costing: [
+    "Inventory valuation and gross profit",
+    "இருப்பு மதிப்பீடு மற்றும் மொத்த லாபம்",
+  ],
+  salesCoverage: [
+    "Sales and reversals with known cost",
+    "செலவு தெரிந்த விற்பனைகளும் திருப்பங்களும்",
+  ],
+  netRevenue: [
+    "Net sales excluding recorded tax",
+    "பதிவு செய்த வரி நீங்கிய நிகர விற்பனை",
+  ],
+  coveredCosts: ["Cost of covered sales", "செலவு தெரிந்த விற்பனைகளின் செலவு"],
+  grossProfit: ["Gross profit", "மொத்த லாபம்"],
+  inventoryValue: ["Inventory value at period end", "கால இறுதி இருப்பு மதிப்பு"],
+  unavailableCost: [
+    "Unavailable — incomplete costing",
+    "கிடைக்கவில்லை — செலவுத் தகவல் முழுமையில்லை",
+  ],
+  unknownItems: [
+    "Stocked items with unknown value",
+    "மதிப்பு தெரியாத இருப்புள்ள பொருட்கள்",
+  ],
+  unknownBills: [
+    "Bills with unknown cost (up to 50)",
+    "செலவு தெரியாத பில்கள் (50 வரை)",
+  ],
+  costExceptions: [
+    "Purchase or opening-stock reversal cost exceptions",
+    "கொள்முதல் அல்லது தொடக்க இருப்பு திருப்புச் செலவுப் பிழைகள்",
+  ],
   nextPage: ["Next page", "அடுத்த பக்கம்"],
   previousPage: ["Previous page", "முந்தைய பக்கம்"],
   reports: ["Financial reports", "நிதி அறிக்கைகள்"],

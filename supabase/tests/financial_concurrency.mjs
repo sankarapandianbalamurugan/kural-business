@@ -196,6 +196,32 @@ assert.equal(updatedPayment.allocations[0].amount_paise, "50");
 sql(`begin; ${setupActor} ${post(request(), collection, updatedPayment.confirmation)} commit;`);
 assert.equal(sql(`select due_paise || ':' || advance_paise from public.financial_party_balances where party_id='${customer}';`), "0:50");
 
+const supplier = sql(`begin; ${setupActor}
+  insert into public.parties(business_id,kind,name) values ('${business}','supplier','Stock race supplier')
+  returning id; commit;`);
+sql(`begin; ${setupActor} ${post(request(),secondOpening,quote(secondOpening))} commit;`);
+const purchase = {kind:"purchase",business_date:date,party_id:supplier,paid_paise:"0",
+  lines:[{...stock,item_id:secondItem,unit_paise:"75"}]};
+const afterOpeningSale = {...sale,lines:[{...stock,item_id:secondItem,unit_paise:"100"}]};
+const oldStockSale = quote(afterOpeningSale);
+const buying = session(`${begin}
+${setupActor}
+${post(request(),purchase,quote(purchase))}
+select 'PURCHASE_LOCKED';
+select pg_sleep(2);
+commit;
+`, "PURCHASE_LOCKED");
+assert.equal(await buying.ready,true);
+const selling = session(`${begin}
+${setupActor}
+${post(request(),afterOpeningSale,oldStockSale)}
+commit;
+`);
+assert.equal((await buying.done).status,0);
+assert.match((await selling.done).err,/PT409.*Review required/);
+sql(`begin; ${setupActor} ${post(request(),afterOpeningSale,quote(afterOpeningSale))} commit;`);
+assert.equal(sql(`select quantity_thousandths from public.financial_inventory_balances where item_id='${secondItem}';`),"1000");
+
 const revocation = session(`${begin}
 update public.business_members set active=false where business_id='${business}' and user_id='${actor}';
 select 'REVOKE_LOCKED';
@@ -214,4 +240,4 @@ assert.notEqual(revoked.status, 0);
 assert.match(revoked.err, /42501.*Active owner or manager required/);
 assert.equal(sql(`select count(*) from public.financial_transactions where business_id='${business}' and kind='expense';`), "1");
 
-console.log("PASS: final-unit sales, concurrent unit edits, duplicate requests, stale payment reviews and membership revocation");
+console.log("PASS: final-unit sales, concurrent unit edits, duplicate requests, stale payment reviews, concurrent purchase/sale and membership revocation");
