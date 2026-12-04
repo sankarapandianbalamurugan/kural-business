@@ -79,7 +79,7 @@ export function AnalyticsPage({
   );
   const totals = !invalid && data ? data.periods[period] : null;
   return (
-    <section className="finance-page">
+    <section className="finance-page analytics-page">
       <h1>{report ? label("reports") : t.home}</h1>
       <RecordsState status={records.status} retry={records.reload} />
       {!report && data && (

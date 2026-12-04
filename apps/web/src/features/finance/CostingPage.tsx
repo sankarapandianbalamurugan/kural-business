@@ -41,7 +41,7 @@ export function CostingPage({ service }: { service: FinanceService }) {
   );
   const data = records.rows[0];
   return (
-    <section className="finance-page">
+    <section className="finance-page costing-page">
       <h1>{label("costing")}</h1>
       <RecordsState status={today.status} retry={today.reload} />
       <Card>

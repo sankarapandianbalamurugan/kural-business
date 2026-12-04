@@ -19,10 +19,10 @@ export function FinanceLinks() {
     ["/bills?type=expense", "expenseHistory"],
   ] as const;
   return (
-    <Card>
+    <Card className="finance-shortcuts">
       <div className="access-links">
         {links.map(([path, key]) => (
-          <Link key={path} to={path}>
+          <Link className="button" key={path} to={path}>
             {label(key)}
           </Link>
         ))}

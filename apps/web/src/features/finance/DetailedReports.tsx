@@ -163,7 +163,7 @@ export function DetailedReports({
     ) ?? [];
   const items = options.rows[0]?.items ?? [];
   return (
-    <section className="finance-page">
+    <section className="finance-page detailed-reports">
       <h1>{label("reportDetails")}</h1>
       <RecordsState status={options.status} retry={options.reload} />
       <Card>
