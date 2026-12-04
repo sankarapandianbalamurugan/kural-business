@@ -6,7 +6,7 @@ import { useBusiness } from "../businesses/context";
 import { RecordsState } from "../catalog/shared";
 import { useRecords } from "../catalog/useRecords";
 import type { FinanceService } from "../finance/service";
-import { invoiceText, reminder, rupees } from "./document";
+import { invoiceText, reminder, shareSummary } from "./document";
 import type { SettingsService } from "../settings/service";
 import type { InvoiceService } from "./service";
 import "./print.css";
@@ -103,9 +103,7 @@ export function InvoicePage({
         fresh && !fresh.reversed
           ? payment
             ? reminder(fresh, tamil)
-            : invoiceText(fresh, tamil)
-                .filter((row) => row !== fresh.snapshot.customerPhone)
-                .join("\n")
+            : shareSummary(fresh, tamil)
           : null;
       if (!text) throw new Error("Sharing unavailable");
       tab.location.replace("https://wa.me/?text=" + encodeURIComponent(text));
@@ -129,7 +127,7 @@ export function InvoicePage({
       throw new Error("Invoice is no longer active");
     await navigator.share({
       title: fresh.number,
-      text: `${fresh.snapshot.shop} · ${fresh.number} · ${fresh.snapshot.date} · ${rupees(fresh.snapshot.total)}`,
+      text: shareSummary(fresh, tamil) ?? undefined,
     });
   }
   const paper = doc?.snapshot.paper;

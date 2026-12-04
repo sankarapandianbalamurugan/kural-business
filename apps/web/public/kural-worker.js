@@ -59,7 +59,11 @@ self.addEventListener("fetch", (event) => {
         !response.redirected &&
         !/private|no-store/i.test(response.headers.get("Cache-Control") || "")
       ) {
-        await cache.put(request, response.clone());
+        try {
+          await cache.put(request, response.clone());
+        } catch {
+          // Cache quota or an uncacheable response must not block the live asset.
+        }
       }
       return response;
     })(),

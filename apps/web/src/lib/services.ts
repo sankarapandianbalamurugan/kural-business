@@ -1,7 +1,12 @@
 import type { Locale } from "../i18n/locale";
 
 export type Role = "owner" | "manager" | "staff" | "viewer";
-export type Business = { id: string; name: string; role: Role };
+export type Business = {
+  id: string;
+  name: string;
+  role: Role;
+  timezone?: string;
+};
 export const categories = [
   "hardware",
   "grocery",

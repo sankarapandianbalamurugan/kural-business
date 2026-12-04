@@ -6,6 +6,7 @@ import { RecordsState, Search } from "../catalog/shared";
 import { useRecords } from "../catalog/useRecords";
 import { useFinanceCopy } from "./copy";
 import {
+  businessDate,
   dateRange,
   periods,
   type Activity,
@@ -65,7 +66,11 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const kind = kinds.includes(filter) ? filter : "";
   const [period, setPeriod] = useState<Period>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
-  const { from, to } = period === "custom" ? custom : dateRange(period);
+  const today = businessDate(
+    new Date(),
+    activeBusiness?.timezone ?? "Asia/Kolkata",
+  );
+  const { from, to } = period === "custom" ? custom : dateRange(period, today);
   const invalid = period === "custom" && (!from || !to || from > to);
   const filterKey = JSON.stringify([business, kind, from, to, search]);
   const [paging, setPaging] = useState<{ key: string; cursors: BillCursor[] }>({

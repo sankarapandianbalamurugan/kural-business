@@ -62,17 +62,21 @@ export function createLiveServices(): Services | null {
       async list(signal) {
         const { data, error } = await client
           .from("business_members")
-          .select("role, business:businesses!inner(id, shop_name)")
+          .select("role, business:businesses!inner(id, shop_name, timezone)")
           .eq("active", true)
           .abortSignal(signal)
           .returns<
-            { role: Role; business: { id: string; shop_name: string } }[]
+            {
+              role: Role;
+              business: { id: string; shop_name: string; timezone: string };
+            }[]
           >();
         if (error) throw error;
         return data
           .map(({ role, business }) => ({
             id: business.id,
             name: business.shop_name,
+            timezone: business.timezone,
             role,
           }))
           .sort((left, right) => left.name.localeCompare(right.name));

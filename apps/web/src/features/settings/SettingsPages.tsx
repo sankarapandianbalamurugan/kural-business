@@ -138,7 +138,11 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
               />
               <label className="field">
                 {l("Business category", "வணிக வகை")}
-                <select name="category" defaultValue={data.category}>
+                <select
+                  aria-label={l("Business category", "வணிக வகை")}
+                  name="category"
+                  defaultValue={data.category}
+                >
                   {categories.map((category) => (
                     <option value={category} key={category}>
                       {t[`category_${category}`]}

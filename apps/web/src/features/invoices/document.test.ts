@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceText, reminder, type Invoice } from "./document";
+import { invoiceText, reminder, shareSummary, type Invoice } from "./document";
 const doc: Invoice = {
   number: "TN/1",
   issuedAt: "2026-12-04T00:00:00Z",
@@ -32,6 +32,33 @@ describe("invoice documents", () => {
     expect(text).toContain("₹110.00");
     expect(text).toContain("₹100.00");
     expect(text).toContain("தொகை மட்டும் விற்பனை");
+  });
+  it("keeps sharing short and excludes the customer contact and line details", () => {
+    const shared = shareSummary(
+      {
+        ...doc,
+        snapshot: {
+          ...doc.snapshot,
+          customerPhone: "+919000000002",
+          address: "Private address",
+          lines: Array.from({ length: 100 }, () => ({
+            name: "Private item",
+            unit: "Bag",
+            quantity: "1000",
+            price: "500",
+            discount: "0",
+            tax: "0",
+            taxRate: "0",
+            total: "500",
+          })),
+        },
+      },
+      false,
+    );
+    expect(shared).toContain("Current outstanding: ₹100.00");
+    expect(shared).not.toMatch(/Private|9000000002|மீனா/);
+    expect(shared?.length).toBeLessThan(200);
+    expect(shareSummary({ ...doc, reversed: true }, false)).toBeNull();
   });
   it("uses current dues and suppresses reminders for paid or reversed sales", () => {
     expect(reminder(doc, false)).toContain("₹100.00");

@@ -188,9 +188,9 @@ export const blankLine: EntryLine = {
   discount: "0",
 };
 
-export function indiaDate(today = new Date()) {
+export function businessDate(today: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -198,6 +198,9 @@ export function indiaDate(today = new Date()) {
   const read = (type: string) =>
     parts.find((part) => part.type === type)?.value;
   return `${read("year")}-${read("month")}-${read("day")}`;
+}
+export function indiaDate(today = new Date()) {
+  return businessDate(today, "Asia/Kolkata");
 }
 export function newDraft(): Draft {
   return {

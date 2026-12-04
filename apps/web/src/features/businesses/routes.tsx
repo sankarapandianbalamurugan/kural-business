@@ -118,7 +118,12 @@ export function BusinessOnboarding() {
           />
           <label className="field">
             {t.category}
-            <select name="category" required defaultValue="">
+            <select
+              aria-label={t.category}
+              name="category"
+              required
+              defaultValue=""
+            >
               <option value="" disabled>
                 {t.chooseCategory}
               </option>

@@ -80,3 +80,12 @@ export function reminder(doc: Invoice, tamil: boolean): string | null {
     ? `வணக்கம்${customer ? " " + customer : ""}. ${shop} ரசீது ${doc.number} (${date}) நிலுவை ${rupees(doc.outstanding)}. நன்றி.`
     : `Hello${customer ? " " + customer : ""}. ${rupees(doc.outstanding)} is outstanding on ${shop} invoice ${doc.number} dated ${date}. Thank you.`;
 }
+
+export function shareSummary(doc: Invoice, tamil: boolean) {
+  if (doc.reversed) return null;
+  const { shop, date, total } = doc.snapshot;
+  const line = `${shop} · ${doc.number} · ${date} · ${rupees(total)}`;
+  return doc.outstanding === null
+    ? line
+    : `${line}\n${tamil ? "தற்போதைய நிலுவை" : "Current outstanding"}: ${rupees(doc.outstanding)}`;
+}
