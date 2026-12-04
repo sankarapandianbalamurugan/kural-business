@@ -617,8 +617,27 @@ const rpc = (name, body, expected = 200) =>
       .waitFor();
     await snap("20-expense-history-mobile");
     await page.goto(expenseUrl);
-    await page.getByRole("link", { name: "Reverse transaction" }).click();
+    stage =
+      "bill options: draft duplication, edit explanation and deletion by reversal";
+    const activityQuery = "/rest/v1/financial_activity?business_id=eq." + shop;
+    const countBeforeCopy = (await call(activityQuery)).length;
+    await button("Transaction options").click();
+    await page.getByRole("link", { name: "Duplicate", exact: true }).click();
     await button("Continue").click();
+    assert.equal(await input("Amount (₹)").inputValue(), "80");
+    assert.equal(await input("Expense category").inputValue(), "rent");
+    assert.equal((await call(activityQuery)).length, countBeforeCopy);
+    await page.goto(expenseUrl);
+    await button("Transaction options").click();
+    await button("Edit").click();
+    await page.getByText(/Reverse the original first/).waitFor();
+    await page.keyboard.press("Escape");
+    await button("Transaction options").click();
+    await button("Delete").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("link", { name: "Reverse transaction" })
+      .click();
     await input("Reason for reversal").fill("Duplicate test receipt");
     await date("23");
     await snap("21-reversal-mobile");
