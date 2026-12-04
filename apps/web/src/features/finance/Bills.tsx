@@ -214,7 +214,13 @@ export function BillsPage({ service }: { service: FinanceService }) {
   );
 }
 
-export function BillDetails({ service }: { service: FinanceService }) {
+export function BillDetails({
+  service,
+  invoices,
+}: {
+  service: FinanceService;
+  invoices?: boolean;
+}) {
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const canReverse =
@@ -243,6 +249,11 @@ export function BillDetails({ service }: { service: FinanceService }) {
               {label(data.transaction.status)}
             </span>
           </div>
+          {invoices && data.transaction.kind === "sale" && (
+            <Link className="button" to={`/bills/${id}/invoice`}>
+              {label("salesInvoice")}
+            </Link>
+          )}
           <BillAmounts bill={data.transaction} />
           <Summary
             rows={[

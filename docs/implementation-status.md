@@ -6,7 +6,7 @@ Updated for the first V0.16 milestone. Hosted production is V0.14. The V0.15 hos
 | --- | --- | --- |
 | Email development sign-in, logout and session restoration | Verified against hosted test environment | Prior V0.13/V0.14 hosting sign-in and re-login. Preview email login remains explicitly gated by configuration. |
 | OTP verification and resend | Verified locally | GoTrue fixtures cover phone login. Live delivery and provider setup are external dependencies. |
-| Account profile and closure | Partially implemented | Profile schema exists. Editing and closure policy/workflow remain. |
+| Account profile and closure review | Verified locally | Self-service profile update, durable request and withdrawal. Actual account removal remains pending operator, ownership and retention policy. |
 | Onboarding, shop switching and membership RLS | Verified against hosted test environment | Prior two-account isolation. Local authorization suites cover multiple roles. |
 | Parties and items | Verified against hosted test environment | Local and prior hosted CRUD and isolation. Item deletion and atomic opening-stock import still need review. |
 | Financial preview, staged posting, recovery and reversal | Verified locally | V0.15 regression, browser, API and concurrency suites. Private posting primitive and actor-scoped staged requests are reused. |
@@ -19,11 +19,11 @@ Updated for the first V0.16 milestone. Hosted production is V0.14. The V0.15 hos
 | Low-stock alerts | Verified locally | Owner/manager item-level optional decimal threshold persists. Movement-derived counts and item links are available. |
 | Inventory costing and gross profit | Verified locally | Moving weighted average replay. Missing opening costs, taxed purchases with unknown recoverability, amount-only sales and unsafe reversals affect coverage. No statutory or operating profit claim. |
 | Voice recording, extraction contract, catalog matching, clarification and form handoff | Verified locally | Synthetic audio and provider fixtures, shop-scoped settings/quota and existing explicit financial confirmation. |
-| Live multilingual voice and physical mobile browsers | External dependency blocked | Provider credentials, verified current terms/pricing, consented speech samples and physical-device tests are pending. |
-| GST tax invoices, PDF, WhatsApp and printing | Not started | Existing posted details are ordinary bills. No GST compliance claim. |
-| Business settings and shop profile | Partially implemented | Onboarding persists details and defaults. Profile editing, logo, preferences and billing behavior remain. |
-| Support, legal and reminders | Partially implemented | Existing links and reference controls need verified policy/contact content and interaction audit. |
-| React PWA lifecycle, update and offline policy | Not started | Root reference has separate PWA assets. React installability and Android/iOS reliability remain to be tested. |
+| Live AI provider integration and speech recognition | DEFERRED | No provider spend or live testing authorized. Local voice infrastructure and manual fallback are preserved. |
+| Ordinary sale invoices, PDF and print | Verified locally | Immutable issue snapshot, live payment and reversal state, Tamil/English PDF, and A4/A5/thermal layouts. Statutory GST invoices remain pending. |
+| Business settings and shop profile | Verified locally | Owner-authorized update, protected logo, invoice and print preferences, new-item tax default and manual WhatsApp control. |
+| Support, legal and reminders | Partially implemented | Help and about, configurable support links and live-balance reminders. Final legal copy and verified support contact await approval. |
+| React PWA lifecycle, update and offline policy | Verified locally | Manifest and icons, worker asset caching, generic offline navigation and an update control. Android/iOS installation and physical printers remain unverified. |
 | Hosted migration and backup / restore rehearsal | External dependency blocked | Owner-controlled database access and verified recovery gate required. Prior approved deployment restrictions apply. |
 | Production readiness of V0.15+ | Implemented but unverified | Modules that work locally still require hosted testing, backup verification and deployment approval. |
 

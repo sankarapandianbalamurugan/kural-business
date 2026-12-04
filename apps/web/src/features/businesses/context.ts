@@ -7,7 +7,7 @@ export const BusinessContext = createContext<{
   activeBusiness: Business | null;
   service: BusinessService;
   select(id: string): void;
-  refresh(preferId?: string): void;
+  refresh(preferId?: string, background?: boolean): void;
   forget(): void;
 } | null>(null);
 

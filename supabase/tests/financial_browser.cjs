@@ -187,6 +187,20 @@ const rpc = (name, body, expected = 200) =>
     }
     stage = "real login";
     await signIn();
+    stage = "shop settings and account";
+    await page.goto(ui + "/settings/shop");
+    await input("Invoice number prefix").fill("DEMO");
+    await input("Print paper").selectOption("A4");
+    await button("Save").click();
+    await page.getByText("Shop settings saved.", { exact: true }).waitFor();
+    await page.reload();
+    await input("Invoice number prefix").waitFor();
+    assert.equal(await input("Invoice number prefix").inputValue(), "DEMO");
+    await page.goto(ui + "/account");
+    await input("Display name").fill("QA Owner");
+    await button("Save profile").click();
+    await page.getByText("Saved.", { exact: true }).waitFor();
+    stage = "quick actions and financial workflow";
     for (const path of ["", "parties", "bills"]) {
       await page.goto(ui + "/" + path);
       await button("Business actions").click();
@@ -252,6 +266,39 @@ const rpc = (name, body, expected = 200) =>
     await snap("16-opening-stock-mobile");
     await review();
     await post();
+    stage = "opening stock CSV retry";
+    await page.goto(ui + "/items/opening-stock-import");
+    await page.locator("input[type=file]:enabled").waitFor();
+    const openingCsv = Buffer.from(
+      "name,businessDate,quantity,unitCost\nOil Bottle,2026-01-10,2.125,80",
+    );
+    await input("Opening stock CSV").setInputFiles({
+      name: "opening.csv",
+      mimeType: "text/csv",
+      buffer: openingCsv,
+    });
+    await button("Review this row").click();
+    assert.equal(await input("Quantity").inputValue(), "2.125");
+    await review();
+    await confirm();
+    await button("Items · Opening Stock").click();
+    await page
+      .getByText("Stock activity already exists.", { exact: true })
+      .waitFor();
+    await page.locator("input[type=file]:enabled").waitFor();
+    await input("Opening stock CSV").setInputFiles({
+      name: "retry.csv",
+      mimeType: "text/csv",
+      buffer: openingCsv,
+    });
+    await page
+      .getByText("Stock activity already exists.", { exact: true })
+      .waitFor();
+    assert.equal(
+      (await call("/rest/v1/financial_stock_movements?item_id=eq." + item2))
+        .length,
+      1,
+    );
     for (const [kind, role, id] of [
       ["opening-customer", "Customer", c],
       ["opening-supplier", "Supplier", s],
@@ -283,6 +330,35 @@ const rpc = (name, body, expected = 200) =>
     await snap("04-review-mobile");
     await confirm();
     await snap("05-success-mobile");
+    stage = "invoice issuance, Tamil PDF and print";
+    await page.getByRole("link", { name: "View bill" }).click();
+    const salePath = page.url();
+    await page
+      .getByRole("link", { name: "Sales invoice", exact: true })
+      .click();
+    await button("Issue invoice").click();
+    await page.getByText(/Invoice DEMO\//).waitFor();
+    await page.getByText("Total: ₹200.00", { exact: true }).waitFor();
+    await page.evaluate(() => {
+      window.print = () => {
+        document.documentElement.dataset.printed = "true";
+      };
+    });
+    await button("Print preview").click();
+    await page
+      .locator("html[data-printed=true]")
+      .waitFor({ state: "attached" });
+    await page.getByRole("button", { name: "தமிழ்", exact: true }).click();
+    const [pdf] = await Promise.all([
+      page.waitForEvent("download"),
+      button("PDF பதிவிறக்கம்").click(),
+    ]);
+    const bytes = require("node:fs").readFileSync(await pdf.path());
+    assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+    assert.ok(bytes.length > 1000);
+    await button("English").click();
+    await page.goto(salePath);
+    await page.goto(ui + "/transactions/new/sale");
     await button("Continue").click();
     for (const [d, value] of [
       ["14", "0"],
@@ -296,7 +372,38 @@ const rpc = (name, body, expected = 200) =>
       await input("Paid amount (₹)").fill(value);
       await snap("amount-sale-mobile");
       await review();
-      await post();
+      if (value === "0") {
+        stage = "payment reminder with live outstanding";
+        await confirm();
+        await page.getByRole("link", { name: "View bill" }).click();
+        await page
+          .getByRole("link", { name: "Sales invoice", exact: true })
+          .click();
+        await button("Issue invoice").click();
+        await page.evaluate(() => {
+          window.confirm = () => true;
+          window.open = () => ({
+            opener: null,
+            close() {},
+            location: {
+              replace(url) {
+                document.documentElement.dataset.shareUrl = url;
+              },
+            },
+          });
+        });
+        await button("Payment reminder").click();
+        await page
+          .locator("html[data-share-url]")
+          .waitFor({ state: "attached" });
+        const link = new URL(
+          await page.locator("html").getAttribute("data-share-url"),
+        );
+        assert.equal(link.hostname, "wa.me");
+        assert.match(link.searchParams.get("text"), /₹100\.00/);
+        await page.goto(ui + "/transactions/new/sale");
+        await button("Continue").click();
+      } else await post();
     }
     await entry("sale");
     await party("Customer", c);

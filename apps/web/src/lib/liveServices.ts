@@ -1,3 +1,5 @@
+import { settingsService } from "../features/settings/service";
+import { invoiceService } from "../features/invoices/service";
 import { createVoiceService } from "../features/voice/service";
 import { createFinanceService } from "../features/finance/service";
 import { createCatalogService } from "../features/catalog/service";
@@ -11,6 +13,8 @@ export function createLiveServices(): Services | null {
     ...(import.meta.env.VITE_ENABLE_VOICE === "true"
       ? { voice: createVoiceService(client) }
       : {}),
+    settings: settingsService(client),
+    invoices: invoiceService(client),
     finance: createFinanceService(client),
     catalog: createCatalogService(client),
     auth: {

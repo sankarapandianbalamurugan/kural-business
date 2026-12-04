@@ -1,3 +1,4 @@
+import type { SettingsService } from "../settings/service";
 import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
 import type { FinanceService } from "../finance/service";
@@ -7,7 +8,7 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { useCatalogCopy } from "./copy";
-import { downloadCsv, itemColumns, itemCsvRow, readItemCsv } from "./csv";
+import { downloadCsv, itemColumns, itemCsvRow, inspectItemCsv } from "./csv";
 import {
   finalPrice,
   formatMoney,
@@ -27,10 +28,12 @@ function PriceFields({
   side,
   item,
   voicePrice,
+  taxDefault,
 }: {
   side: Side;
   item?: Item;
   voicePrice?: string | null;
+  taxDefault?: "inclusive" | "exclusive";
 }) {
   const { label } = useCatalogCopy();
   return (
@@ -48,7 +51,7 @@ function PriceFields({
         {label("taxMode")}
         <select
           name={side + "TaxMode"}
-          defaultValue={item?.[`${side}_tax_mode`] ?? "inclusive"}
+          defaultValue={item?.[`${side}_tax_mode`] ?? taxDefault ?? "inclusive"}
         >
           <option value="inclusive">{label("inclusive")}</option>
           <option value="exclusive">{label("exclusive")}</option>
@@ -85,9 +88,11 @@ function PriceFields({
 export function ItemsPage({
   service,
   finance,
+  settings,
 }: {
   service: CatalogService;
   finance?: FinanceService;
+  settings?: SettingsService;
 }) {
   const { t, label, locale } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
@@ -109,6 +114,13 @@ export function ItemsPage({
       finance ? finance.stock(businessId, signal) : Promise.resolve([]),
     [finance, businessId],
   );
+  const prefs = useRecords(
+    useCallback(
+      async (signal: AbortSignal) =>
+        settings ? [await settings.defaults(businessId, signal)] : [],
+      [businessId, settings],
+    ),
+  );
   const stock = useRecords(loadStock);
   const writable =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
@@ -125,6 +137,9 @@ export function ItemsPage({
   );
   const [invalid, setInvalid] = useState(false);
   const [importRows, setImportRows] = useState<ItemInput[]>([]);
+  const [importIssues, setImportIssues] = useState<
+    ReturnType<typeof inspectItemCsv>["issues"]
+  >([]);
   const importRevision = useRef(0);
   const item = records.rows.find((row) => row.id === selected);
   const visible = records.rows.filter((row) => matches(row, query));
@@ -138,6 +153,7 @@ export function ItemsPage({
     importRevision.current++;
     setForm(null);
     setImportRows([]);
+    setImportIssues([]);
     setInvalid(false);
     records.clearError();
   }
@@ -160,24 +176,28 @@ export function ItemsPage({
   async function readFile(file?: File) {
     const revision = ++importRevision.current;
     setImportRows([]);
+    setImportIssues([]);
     setInvalid(false);
     records.clearError();
     if (!file) return;
     try {
       if (file.size > 512_000) throw new Error("File too large");
       const content = await file.text();
-      if (revision === importRevision.current)
-        setImportRows(
-          readItemCsv(
-            content,
-            records.rows.map((row) => row.name),
-          ),
+      if (revision === importRevision.current) {
+        const preview = inspectItemCsv(
+          content,
+          records.rows.map((row) => row.name),
         );
+        setImportRows(preview.items);
+        setImportIssues(preview.issues);
+      }
     } catch {
       if (revision === importRevision.current) setInvalid(true);
     }
   }
 
+  if (form === "new" && settings && prefs.status !== "ready")
+    return <RecordsState status={prefs.status} retry={prefs.reload} />;
   if (form === "new" || form === "edit")
     return (
       <>
@@ -241,6 +261,11 @@ export function ItemsPage({
                   key={side}
                   side={side}
                   item={item}
+                  taxDefault={
+                    prefs.rows[0]?.inclusive === false
+                      ? "exclusive"
+                      : "inclusive"
+                  }
                   voicePrice={
                     side === "sale" ? draft?.sellPrice : draft?.buyPrice
                   }
@@ -290,6 +315,30 @@ export function ItemsPage({
               {label(error)}
             </p>
           )}
+          {importIssues.length > 0 && (
+            <ul role="alert" className="catalog-import-list">
+              {importIssues.map((issue) => (
+                <li key={issue.row}>
+                  {locale === "ta" ? "பதிவு" : "Row"} {issue.row}:{" "}
+                  {locale === "ta"
+                    ? (
+                        {
+                          columns: "பத்திகள் பொருந்தவில்லை",
+                          fields: "தவறான மதிப்பு",
+                          duplicate: "நகல் பெயர்",
+                        } as const
+                      )[issue.reason]
+                    : (
+                        {
+                          columns: "Wrong column count",
+                          fields: "Invalid name, unit, price or tax",
+                          duplicate: "Duplicate name",
+                        } as const
+                      )[issue.reason]}
+                </li>
+              ))}
+            </ul>
+          )}
           {importRows.length > 0 && (
             <>
               <p role="status">
@@ -307,10 +356,18 @@ export function ItemsPage({
           <div className="access-links">
             <Button
               primary
-              disabled={!writable || !importRows.length || records.pending}
+              disabled={
+                !writable ||
+                !importRows.length ||
+                importIssues.length > 0 ||
+                records.pending
+              }
               onClick={() =>
                 void records.save(
-                  () => service.createItems(businessId, importRows),
+                  () =>
+                    importIssues.length
+                      ? Promise.reject(new Error("Fix import rows"))
+                      : service.createItems(businessId, importRows),
                   reset,
                 )
               }
@@ -446,6 +503,13 @@ export function ItemsPage({
             </Card>
           )}
           <div className="access-links">
+            {finance && writable && (
+              <Link className="button" to="/items/opening-stock-import">
+                {locale === "ta"
+                  ? "தொடக்க இருப்பை இறக்குமதி செய்க"
+                  : "Import opening stock"}
+              </Link>
+            )}
             {writable && (
               <>
                 <Button

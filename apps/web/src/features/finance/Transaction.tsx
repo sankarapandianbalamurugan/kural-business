@@ -1,3 +1,4 @@
+import { importDraft } from "../catalog/OpeningStockImport";
 import { parsePaise } from "../../domain/amounts";
 import { useVoiceCopy } from "../voice/copy";
 import { financeVoiceDraft, voiceHandoff, voiceTarget } from "../voice/handoff";
@@ -6,6 +7,7 @@ import {
   Link,
   Navigate,
   useLocation,
+  useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
@@ -169,6 +171,7 @@ function Editor({
   initialKind,
   initialDraft,
   spokenTotal,
+  stockImport,
   business,
   original,
   service,
@@ -177,12 +180,14 @@ function Editor({
   initialKind: EntryKind;
   initialDraft?: ReturnType<typeof newDraft>;
   spokenTotal?: string | null;
+  stockImport?: boolean;
   business: string;
   original: string;
   service: FinanceService;
   catalog: CatalogService;
 }) {
   const { label, t } = useFinanceCopy();
+  const navigate = useNavigate();
   const { label: voiceLabel } = useVoiceCopy();
   const [acceptedTotal, setAcceptedTotal] = useState<string | null>(null);
   const expected = spokenTotal ? parsePaise(spokenTotal) : null;
@@ -333,7 +338,7 @@ function Editor({
       setReview(null);
       if (outcome.state === "posted") {
         setKind(initialKind);
-        setDraft({ ...newDraft(), original });
+        setDraft(initialDraft ?? { ...newDraft(), original });
         options.reload();
         return;
       }
@@ -381,6 +386,19 @@ function Editor({
             </Button>
           </div>
           {uncertain && <p role="alert">{label("unknown")}</p>}
+          {stockImport && (
+            <Button
+              disabled={pending}
+              onClick={() =>
+                void resolve(async () => {
+                  await service.acknowledge(business, recovery.request);
+                  navigate("/items/opening-stock-import");
+                })
+              }
+            >
+              {t.items} · {label("opening_stock")}
+            </Button>
+          )}
         </Card>
       </section>
     );
@@ -529,6 +547,11 @@ export function TransactionPage({
     state.status === "authenticated" ? state.userId : "",
   );
   const kind = useParams().kind as EntryKind;
+  const stockImport =
+    kind === "opening_stock" && state.status === "authenticated"
+      ? importDraft(location.state, activeBusiness?.id ?? "", state.userId)
+      : undefined;
+
   const [params] = useSearchParams();
   const original = params.get("original") ?? "";
   if (
@@ -554,10 +577,11 @@ export function TransactionPage({
           ? voice.draft.amount
           : null
       }
+      stockImport={Boolean(stockImport)}
       initialDraft={
         voice && voiceTarget(voice.draft) === location.pathname
           ? financeVoiceDraft(voice)
-          : undefined
+          : stockImport
       }
       business={activeBusiness.id}
       original={original}

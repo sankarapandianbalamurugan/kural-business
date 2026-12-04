@@ -1,6 +1,7 @@
 import { useLocale } from "../../i18n/locale";
 
 const text = {
+  salesInvoice: ["Sales invoice", "விற்பனை ரசீது"],
   reportDetails: ["Detailed reports", "விரிவான அறிக்கைகள்"],
   lowStockThreshold: [
     "Low-stock threshold (optional, in item units)",

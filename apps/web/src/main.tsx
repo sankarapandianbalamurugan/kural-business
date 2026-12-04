@@ -1,3 +1,4 @@
+import { PwaStatus } from "./app/PwaStatus";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -20,6 +21,7 @@ function Root() {
   const { t } = useLocale();
   return (
     <ErrorBoundary message={t.error}>
+      <PwaStatus />
       <BrowserRouter>
         <App
           services={services}

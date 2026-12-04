@@ -1,3 +1,10 @@
+import { OpeningStockImport } from "../features/catalog/OpeningStockImport";
+import {
+  ShopSettingsPage,
+  AccountPage,
+  HelpPage,
+} from "../features/settings/SettingsPages";
+import { InvoicePage } from "../features/invoices/InvoicePage";
 import { VoicePage } from "../features/voice/VoicePage";
 import { VoiceSettingsPage } from "../features/voice/VoiceSettings";
 import { CostingPage } from "../features/finance/CostingPage";
@@ -109,11 +116,18 @@ export function App({
         >
           <Route path="/onboarding" element={<BusinessOnboarding />} />
           <Route path="/businesses" element={<BusinessSelection />} />
+          {services?.settings && (
+            <Route
+              path="/account"
+              element={<AccountPage service={services.settings} />}
+            />
+          )}
           <Route path="/logout" element={<LogoutRoute />} />
           <Route element={<RequireBusiness />}>
             <Route
               element={
                 <WorkspaceShell
+                  settings={Boolean(services?.settings)}
                   voice={Boolean(services?.voice)}
                   finance={Boolean(services?.finance && services.catalog)}
                 />
@@ -136,6 +150,7 @@ export function App({
                     ) : services?.catalog && section.key === "items" ? (
                       <ItemsPage
                         service={services.catalog}
+                        settings={services.settings}
                         finance={services.finance}
                       />
                     ) : (
@@ -156,9 +171,21 @@ export function App({
               {services?.finance && (
                 <Route
                   path="/bills/:id"
-                  element={<BillDetails service={services.finance} />}
+                  element={
+                    <BillDetails
+                      service={services.finance}
+                      invoices={Boolean(services.invoices)}
+                    />
+                  }
                 />
               )}
+              {services?.settings && (
+                <Route
+                  path="/settings/shop"
+                  element={<ShopSettingsPage service={services.settings} />}
+                />
+              )}
+              <Route path="/help" element={<HelpPage />} />
               {services?.voice && services.catalog && (
                 <>
                   <Route
@@ -175,6 +202,24 @@ export function App({
                     element={<VoiceSettingsPage service={services.voice} />}
                   />
                 </>
+              )}
+              {services?.invoices && services.finance && (
+                <Route
+                  path="/bills/:id/invoice"
+                  element={
+                    <InvoicePage
+                      settings={services.settings}
+                      service={services.invoices}
+                      finance={services.finance}
+                    />
+                  }
+                />
+              )}
+              {services?.finance && services.catalog && (
+                <Route
+                  path="/items/opening-stock-import"
+                  element={<OpeningStockImport service={services.catalog} />}
+                />
               )}
               {services?.finance && services.catalog && (
                 <>
@@ -209,6 +254,7 @@ export function App({
                     path="/finance/ledger"
                     element={
                       <PartyLedger
+                        invoices={Boolean(services.invoices)}
                         service={services.finance}
                         catalog={services.catalog}
                       />

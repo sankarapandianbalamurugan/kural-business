@@ -13,6 +13,7 @@ export const itemColumns = [
   "purchaseDiscountMode",
   "saleDiscount",
   "purchaseDiscount",
+  "lowStock",
 ] as const;
 
 export function parseCsv(source: string) {
@@ -55,10 +56,13 @@ export function toCsv(rows: readonly (readonly (string | number | null)[])[]) {
   );
 }
 
-export function readItemCsv(
+export function inspectItemCsv(
   source: string,
   existingNames: string[],
-): ItemInput[] {
+): {
+  items: ItemInput[];
+  issues: { row: number; reason: "columns" | "fields" | "duplicate" }[];
+} {
   const [headers, ...rows] = parseCsv(source);
   if (
     !headers ||
@@ -70,17 +74,39 @@ export function readItemCsv(
   )
     throw new Error("Invalid CSV headers or row count");
   const names = new Set(existingNames.map((name) => name.toLowerCase()));
-  return rows.map((row) => {
-    if (row.length !== headers.length) throw new Error("Invalid CSV row");
+  const items: ItemInput[] = [];
+  const issues: { row: number; reason: "columns" | "fields" | "duplicate" }[] =
+    [];
+  rows.forEach((row, index) => {
+    if (row.length !== headers.length) {
+      issues.push({ row: index + 2, reason: "columns" });
+      return;
+    }
     const fields = new Map(headers.map((key, i) => [key, row[i]]));
+    if (!fields.get("lowStock")?.trim()) fields.delete("lowStock");
     const item = readItem(fields);
-    if (!item || names.has(item.name.toLowerCase()))
-      throw new Error("Invalid or duplicate item");
+    if (!item) {
+      issues.push({ row: index + 2, reason: "fields" });
+      return;
+    }
+    if (names.has(item.name.toLowerCase())) {
+      issues.push({ row: index + 2, reason: "duplicate" });
+      return;
+    }
     names.add(item.name.toLowerCase());
-    return item;
+    items.push(item);
   });
+  return { items, issues };
 }
 
+export function readItemCsv(
+  source: string,
+  existingNames: string[],
+): ItemInput[] {
+  const { items, issues } = inspectItemCsv(source, existingNames);
+  if (issues.length) throw new Error("Invalid or duplicate item");
+  return items;
+}
 export function itemCsvRow(item: ItemInput) {
   return [
     item.name,
@@ -95,6 +121,9 @@ export function itemCsvRow(item: ItemInput) {
     item.purchase_discount_mode,
     item.sale_discount / 100,
     item.purchase_discount / 100,
+    item.low_stock_thousandths == null
+      ? null
+      : item.low_stock_thousandths / 1000,
   ];
 }
 

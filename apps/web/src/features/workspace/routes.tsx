@@ -14,9 +14,11 @@ import { sections } from "./sections";
 export function WorkspaceShell({
   finance = false,
   voice = false,
+  settings = false,
 }: {
   finance?: boolean;
   voice?: boolean;
+  settings?: boolean;
 }) {
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
@@ -41,6 +43,17 @@ export function WorkspaceShell({
         </Button>
       </header>
       <main>
+        {settings && pathname === "/more" && (
+          <Card>
+            <div className="access-links">
+              <Link to="/settings/shop">
+                {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
+              </Link>
+              <Link to="/account">{locale === "ta" ? "கணக்கு" : "Account"}</Link>
+              <Link to="/help">{locale === "ta" ? "உதவி" : "Help"}</Link>
+            </div>
+          </Card>
+        )}
         {voice && pathname === "/more" && (
           <Card>
             <Link to="/voice/settings">{voiceLabel("settings")}</Link>

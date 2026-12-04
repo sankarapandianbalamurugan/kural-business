@@ -75,9 +75,9 @@ export function BusinessProvider({
           )
             remember(id);
         },
-        refresh(preferId) {
+        refresh(preferId, background = false) {
           if (preferId) remember(preferId);
-          setStatus("loading");
+          if (!background) setStatus("loading");
           setRevision((value) => value + 1);
         },
         forget() {

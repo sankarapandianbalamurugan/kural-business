@@ -1,0 +1,25 @@
+@media print {
+  .site-header,
+  .dock,
+  .floating-action,
+  .invoice-controls {
+    display: none !important;
+  }
+  body,
+  main,
+  .invoice-page {
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .invoice-page .card {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .invoice-document p {
+    margin: 0 0 1.5mm;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+  }
+}

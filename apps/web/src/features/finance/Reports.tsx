@@ -239,9 +239,11 @@ export function Inventory({
 export function PartyLedger({
   service,
   catalog,
+  invoices,
 }: {
   service: FinanceService;
   catalog: CatalogService;
+  invoices?: boolean;
 }) {
   const { label } = useFinanceCopy();
   const business = useBusiness().activeBusiness?.id ?? "";
@@ -351,6 +353,13 @@ export function PartyLedger({
                         KB-{row.posting_number} · {label(row.kind)}
                       </Link>
                       <p>{row.business_date}</p>
+                      {invoices &&
+                        side === "customer" &&
+                        row.kind === "sale" && (
+                          <Link to={`/bills/${row.id}/invoice`}>
+                            {label("salesInvoice")}
+                          </Link>
+                        )}
                       <Summary
                         rows={[
                           [
