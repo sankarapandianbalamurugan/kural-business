@@ -162,7 +162,12 @@ export function BillsPage({ service }: { service: FinanceService }) {
                     <Card className="bill-record">
                       <div className="finance-bill-heading">
                         <Link to={`/bills/${bill.id}`}>
-                          <ActivityHeading row={bill} />
+                          <strong>{bill.party_name ?? (bill.kind === "sale" ? label("walkInLabel") : label(bill.kind))}</strong>
+                          <span className="reference-bill-meta">
+                            <span className="reference-bill-kind" data-kind={bill.kind}>{label(bill.kind)}</span>
+                            <span>KB-{bill.posting_number}</span>
+                          </span>
+                          <time dateTime={bill.business_date}>{bill.business_date}</time>
                         </Link>
                         <span
                           className={`finance-tag finance-tag--${bill.status}`}
