@@ -1,3 +1,8 @@
+import {
+  FinanceSummary,
+  Inventory,
+  PartyLedger,
+} from "../features/finance/Reports";
 import { BillsPage, BillDetails } from "../features/finance/Bills";
 import { TransactionPage } from "../features/finance/Transaction";
 import { PartiesPage } from "../features/catalog/Parties";
@@ -116,11 +121,20 @@ export function App({
                     services?.finance && section.key === "bills" ? (
                       <BillsPage service={services.finance} />
                     ) : services?.catalog && section.key === "parties" ? (
-                      <PartiesPage service={services.catalog} />
+                      <PartiesPage
+                        service={services.catalog}
+                        finance={Boolean(services.finance)}
+                      />
                     ) : services?.catalog && section.key === "items" ? (
-                      <ItemsPage service={services.catalog} />
+                      <ItemsPage
+                        service={services.catalog}
+                        finance={services.finance}
+                      />
                     ) : (
-                      <WorkspacePage section={section} />
+                      <WorkspacePage
+                        section={section}
+                        finance={Boolean(services?.finance)}
+                      />
                     )
                   }
                 />
@@ -130,6 +144,32 @@ export function App({
                   path="/bills/:id"
                   element={<BillDetails service={services.finance} />}
                 />
+              )}
+              {services?.finance && services.catalog && (
+                <>
+                  <Route
+                    path="/finance/summary"
+                    element={<FinanceSummary service={services.finance} />}
+                  />
+                  <Route
+                    path="/finance/inventory"
+                    element={
+                      <Inventory
+                        service={services.finance}
+                        catalog={services.catalog}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/finance/ledger"
+                    element={
+                      <PartyLedger
+                        service={services.finance}
+                        catalog={services.catalog}
+                      />
+                    }
+                  />
+                </>
               )}
               {services?.finance && services.catalog && (
                 <Route

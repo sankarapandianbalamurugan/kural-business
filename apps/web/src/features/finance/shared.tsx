@@ -1,12 +1,26 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { formatMoney } from "../catalog/model";
 import { useFinanceCopy } from "./copy";
 import type { Activity, LineSummary } from "./model";
 
 export function Money({ value }: { value: number | string }) {
   const { locale } = useFinanceCopy();
-  return <>{formatMoney(Number(value), locale)}</>;
+  const paise = BigInt(value);
+  const whole = paise / 100n;
+  const fraction = (paise < 0n ? -(paise % 100n) : paise % 100n)
+    .toString()
+    .padStart(2, "0");
+  const parts = new Intl.NumberFormat(locale === "ta" ? "ta-IN" : "en-IN", {
+    style: "currency",
+    currency: "INR",
+  }).formatToParts(paise < 0n && whole === 0n ? -0 : whole);
+  return (
+    <>
+      {parts
+        .map((part) => (part.type === "fraction" ? fraction : part.value))
+        .join("")}
+    </>
+  );
 }
 
 export function Summary({ rows }: { rows: [string, ReactNode][] }) {

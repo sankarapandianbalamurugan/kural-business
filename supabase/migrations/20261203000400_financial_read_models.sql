@@ -15,7 +15,8 @@ select t.business_id, t.id, t.kind, t.business_date, t.posting_number, t.party_i
          when active_bill.bill_id is not null then 'partial'
          when t.kind = 'sale' then 'paid'
          else 'posted'
-       end as status
+       end as status,
+       t.expense_category
 from public.financial_transactions t
 left join public.parties p on (p.business_id,p.id)=(t.business_id,t.party_id)
 left join public.financial_bill_balances active_bill on (active_bill.business_id,active_bill.bill_id)=(t.business_id,t.id)

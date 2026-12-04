@@ -1,3 +1,6 @@
+import type { FinanceService } from "../finance/service";
+import { Link } from "react-router-dom";
+import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -69,10 +72,23 @@ function PriceFields({ side, item }: { side: Side; item?: Item }) {
   );
 }
 
-export function ItemsPage({ service }: { service: CatalogService }) {
+export function ItemsPage({
+  service,
+  finance,
+}: {
+  service: CatalogService;
+  finance?: FinanceService;
+}) {
   const { t, label, locale } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
   const businessId = activeBusiness?.id ?? "";
+  const { label: financeLabel } = useFinanceCopy();
+  const loadStock = useCallback(
+    (signal: AbortSignal) =>
+      finance ? finance.stock(businessId, signal) : Promise.resolve([]),
+    [finance, businessId],
+  );
+  const stock = useRecords(loadStock);
   const writable =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   const load = useCallback(
@@ -187,7 +203,9 @@ export function ItemsPage({ service }: { service: CatalogService }) {
               {sides.map((side) => (
                 <PriceFields key={side} side={side} item={item} />
               ))}
-              <p className="catalog-subtle">{label("stockPending")}</p>
+              {!finance && (
+                <p className="catalog-subtle">{label("stockPending")}</p>
+              )}
               {error && (
                 <p className="access-error" role="alert">
                   {label(error)}
@@ -295,7 +313,23 @@ export function ItemsPage({ service }: { service: CatalogService }) {
             </div>
           ))}
           <h2>{label("stock")}</h2>
-          <p className="catalog-subtle">{label("stockPending")}</p>
+          {finance ? (
+            <>
+              <RecordsState status={stock.status} retry={stock.reload} />
+              {stock.status === "ready" && (
+                <p>
+                  {(stock.rows.find((row) => row.item_id === item.id)
+                    ?.quantity_thousandths ?? 0) / 1000}{" "}
+                  {item.unit}
+                </p>
+              )}
+              <Link to={`/finance/inventory?item=${item.id}`}>
+                {financeLabel("stockHistory")}
+              </Link>
+            </>
+          ) : (
+            <p className="catalog-subtle">{label("stockPending")}</p>
+          )}
           <div className="access-links">
             <Button onClick={() => setSelected(null)}>{label("back")}</Button>
             {writable && (
@@ -341,7 +375,14 @@ export function ItemsPage({ service }: { service: CatalogService }) {
                       <span>
                         <strong>{row.name}</strong>
                         <small>
-                          {row.unit} · {label("stockPending")}
+                          {row.unit} ·{" "}
+                          {finance
+                            ? stock.status === "ready"
+                              ? (stock.rows.find(
+                                  (balance) => balance.item_id === row.id,
+                                )?.quantity_thousandths ?? 0) / 1000
+                              : "—"
+                            : label("stockPending")}
                         </small>
                       </span>
                       <span>
@@ -356,7 +397,9 @@ export function ItemsPage({ service }: { service: CatalogService }) {
           ) : (
             <Card>
               <p>{label(query.trim() ? "noResults" : "empty")}</p>
-              <p className="catalog-subtle">{label("stockPending")}</p>
+              {!finance && (
+                <p className="catalog-subtle">{label("stockPending")}</p>
+              )}
             </Card>
           )}
           <div className="access-links">

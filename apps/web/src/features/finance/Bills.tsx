@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { RecordsState, Search } from "../catalog/shared";
@@ -60,7 +60,9 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const { activeBusiness } = useBusiness();
   const business = activeBusiness?.id ?? "";
   const [search, setSearch] = useState("");
-  const [kind, setKind] = useState<TransactionKind | "">("");
+  const [params, setParams] = useSearchParams();
+  const filter = params.get("type") as TransactionKind;
+  const kind = kinds.includes(filter) ? filter : "";
   const [period, setPeriod] = useState<Period>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const { from, to } = period === "custom" ? custom : dateRange(period);
@@ -80,7 +82,7 @@ export function BillsPage({ service }: { service: FinanceService }) {
   );
   return (
     <section className="finance-page">
-      <h1>{label("bills")}</h1>
+      <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
       <Search
         value={search}
         change={setSearch}
@@ -94,7 +96,9 @@ export function BillsPage({ service }: { service: FinanceService }) {
             <select
               aria-label={label("type")}
               value={kind}
-              onChange={(e) => setKind(e.target.value as TransactionKind | "")}
+              onChange={(e) =>
+                setParams(e.target.value ? { type: e.target.value } : {})
+              }
             >
               <option value="">{label("allTypes")}</option>
               {kinds.map((k) => (
@@ -176,6 +180,8 @@ export function BillsPage({ service }: { service: FinanceService }) {
 export function BillDetails({ service }: { service: FinanceService }) {
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
+  const canReverse =
+    activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   const business = activeBusiness?.id ?? "";
   const { id = "" } = useParams();
   const load = useCallback(
@@ -218,6 +224,12 @@ export function BillDetails({ service }: { service: FinanceService }) {
               ],
             ]}
           />
+          {data.transaction.expense_category && (
+            <p>
+              {label("expenseCategory")}:{" "}
+              {label(data.transaction.expense_category)}
+            </p>
+          )}
           {data.transaction.note && (
             <p>
               {label("note")}: {data.transaction.note}
@@ -239,6 +251,24 @@ export function BillDetails({ service }: { service: FinanceService }) {
               </ul>
             </>
           )}
+          {data.transaction.reversed_by && (
+            <Link
+              className="button"
+              to={`/bills/${data.transaction.reversed_by}`}
+            >
+              {label("reversal")}
+            </Link>
+          )}
+          {canReverse &&
+            !data.transaction.reversed_by &&
+            !data.transaction.reverses_id && (
+              <Link
+                className="button"
+                to={`/transactions/new/reversal?original=${data.transaction.id}`}
+              >
+                {label("reverse")}
+              </Link>
+            )}
           {data.transaction.reverses_id && (
             <Link to={`/bills/${data.transaction.reverses_id}`}>
               {label("viewBill")}

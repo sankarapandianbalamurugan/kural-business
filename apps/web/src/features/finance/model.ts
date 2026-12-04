@@ -9,6 +9,9 @@ export const entryKinds = [
   "opening-customer",
   "opening-supplier",
   "apply_advance",
+  "opening_stock",
+  "expense",
+  "reversal",
 ] as const;
 export type EntryKind = (typeof entryKinds)[number];
 export type TransactionKind =
@@ -39,6 +42,7 @@ export type Activity = {
   status: BillStatus;
   note: string | null;
   payment_method: string | null;
+  expense_category: (typeof categories)[number] | null;
   cash_delta_paise: number;
   reverses_id: string | null;
   reversed_by: string | null;
@@ -95,6 +99,7 @@ export type Quote = {
   stock: {
     item_id: string;
     before_thousandths: string;
+    before_on_date_thousandths: string;
     after_on_date_thousandths: string;
     after_thousandths: string;
   }[];
@@ -111,6 +116,42 @@ export type Attempt = {
   payload: WirePayload;
   confirmation: string;
 };
+export type Submission =
+  | { state: "none"; generation: string | null }
+  | { state: "pending"; request: string }
+  | { state: "review_required"; request: string; payload: WirePayload }
+  | { state: "posted"; request: string; result: Posted };
+export type StockEntry = Pick<
+  Activity,
+  "id" | "business_date" | "posting_number" | "kind"
+> & {
+  delta_thousandths: number;
+  balance_thousandths: number;
+};
+export type LedgerEntry = Pick<
+  Activity,
+  "id" | "business_date" | "posting_number" | "kind"
+> & {
+  due_delta_paise: number;
+  advance_delta_paise: number;
+  due_paise: number;
+  advance_paise: number;
+};
+export type ShopSummary = {
+  receivable_paise: string;
+  payable_paise: string;
+  cash_movement_paise: string;
+  expense_paise: string;
+  stocked_items: number;
+};
+export const categories = [
+  "rent",
+  "electricity",
+  "transport",
+  "salary",
+  "maintenance",
+  "other",
+] as const;
 export type EntryLine = {
   item: string;
   quantity: string;
@@ -133,6 +174,8 @@ export type Draft = {
   manual: boolean;
   allocations: Record<string, string>;
   source: string;
+  category: string;
+  original: string;
 };
 export const methods = ["cash", "upi", "bank", "card", "other"] as const;
 export const blankLine: EntryLine = {
@@ -170,6 +213,8 @@ export function newDraft(): Draft {
     manual: false,
     allocations: {},
     source: "",
+    category: "other",
+    original: "",
   };
 }
 export function catalogueLine(
@@ -201,6 +246,34 @@ export function wireDraft(kind: EntryKind, draft: Draft): WirePayload {
   };
   if (!draft.date || draft.date > indiaDate()) throw new Error("invalid date");
   if (draft.note.trim()) payload.note = draft.note.trim();
+  if (kind === "expense")
+    return {
+      ...payload,
+      amount_paise: scaled(draft.amount, true),
+      payment_method: draft.method,
+      category: draft.category,
+    };
+  if (kind === "reversal") {
+    if (!draft.original || !draft.note.trim())
+      throw new Error("Original and reason required");
+    return { ...payload, transaction_id: draft.original };
+  }
+  if (kind === "opening_stock") {
+    const line = draft.lines[0];
+    const quantity = parseQuantity(line.quantity);
+    if (!line.item || !quantity || quantity > 1000000000n)
+      throw new Error("Invalid stock");
+    return {
+      ...payload,
+      lines: [
+        {
+          item_id: line.item,
+          quantity_thousandths: quantity.toString(),
+          unit_paise: scaled(line.price),
+        },
+      ],
+    };
+  }
   if (draft.party) payload.party_id = draft.party;
   if (kind !== "sale" && !draft.party) throw new Error("party required");
   if (kind === "sale" || kind === "purchase") {
@@ -289,6 +362,8 @@ export function draftFromWire(payload: WirePayload): Draft {
     note: input("note"),
     method: input("payment_method") || draft.method,
     source: input("advance_source_id"),
+    original: input("transaction_id"),
+    category: input("category") || draft.category,
     amount: rupees(input("amount_paise")),
     paid: rupees(input("paid_paise")) || "0",
     full: payload.paid_in_full === true,

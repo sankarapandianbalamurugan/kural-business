@@ -3,10 +3,13 @@ import type {
   Activity,
   Advance,
   Attempt,
+  Submission,
+  StockEntry,
+  LedgerEntry,
+  ShopSummary,
   Balance,
   LedgerBill,
   LineSummary,
-  Posted,
   Quote,
   Stock,
   WirePayload,
@@ -25,7 +28,25 @@ export type Detail = {
 };
 export interface FinanceService {
   preview(shop: string, payload: WirePayload): Promise<Quote>;
-  post(shop: string, attempt: Attempt): Promise<Posted>;
+  stage(
+    shop: string,
+    attempt: Attempt,
+    generation: string | null,
+  ): Promise<Submission>;
+  submission(shop: string, signal?: AbortSignal): Promise<Submission>;
+  submit(shop: string, request: string): Promise<Submission>;
+  acknowledge(shop: string, request: string): Promise<void>;
+  stockHistory(
+    shop: string,
+    item: string,
+    signal: AbortSignal,
+  ): Promise<StockEntry[]>;
+  ledger(
+    shop: string,
+    party: string,
+    signal: AbortSignal,
+  ): Promise<LedgerEntry[]>;
+  summary(shop: string, signal: AbortSignal): Promise<ShopSummary[]>;
   balances(shop: string, signal: AbortSignal): Promise<Balance[]>;
   stock(shop: string, signal: AbortSignal): Promise<Stock[]>;
   openBills(shop: string, signal: AbortSignal): Promise<LedgerBill[]>;
@@ -44,15 +65,16 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
     shop: string,
     order: string,
     signal: AbortSignal,
+    filter?: [string, string],
   ) {
     const rows: T[] = [];
     const size = 200;
     for (let offset = 0; ; offset += size) {
-      const { data, error } = await client
-        .from(table)
-        .select("*")
-        .eq("business_id", shop)
-        .order(order)
+      let query = client.from(table).select("*").eq("business_id", shop);
+      if (filter) query = query.eq(...filter);
+      const { data, error } = await query
+        .order(order, { ascending: !filter })
+        .order(filter ? "posting_number" : order, { ascending: !filter })
         .range(offset, offset + size - 1)
         .abortSignal(signal)
         .returns<T[]>();
@@ -60,6 +82,16 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
       rows.push(...data);
       if (data.length < size) return rows;
     }
+  }
+  async function reconcile(
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) {
+    const query = client.rpc(name, args);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw error;
+    return data as unknown as Submission;
   }
   return {
     async preview(shop, payload) {
@@ -75,18 +107,46 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
       if (!result?.confirmation) throw new Error("Missing preview");
       return result;
     },
-    async post(shop, attempt) {
-      const { data, error } = await client.rpc("post_financial_transaction", {
+    stage: (shop, attempt, generation) =>
+      reconcile("stage_financial_submission", {
         p_business: shop,
         p_request: attempt.request,
         p_payload: attempt.payload,
         p_confirmation: attempt.confirmation,
+        p_generation: generation,
+      }),
+    submission: (shop, signal) =>
+      reconcile("financial_submission_status", { p_business: shop }, signal),
+    submit: (shop, request) =>
+      reconcile("submit_staged_financial_transaction", {
+        p_business: shop,
+        p_request: request,
+      }),
+    async acknowledge(shop, request) {
+      const { error } = await client.rpc("acknowledge_financial_submission", {
+        p_business: shop,
+        p_request: request,
       });
       if (error) throw error;
-      const result = data as unknown as Posted | null;
-      if (!result?.id) throw new Error("Missing confirmation");
-      return result;
     },
+    stockHistory: (shop, item, signal) =>
+      list<StockEntry>(
+        "financial_stock_history",
+        shop,
+        "business_date",
+        signal,
+        ["item_id", item],
+      ),
+    ledger: (shop, party, signal) =>
+      list<LedgerEntry>(
+        "financial_ledger_history",
+        shop,
+        "business_date",
+        signal,
+        ["party_id", party],
+      ),
+    summary: (shop, signal) =>
+      list<ShopSummary>("financial_summary", shop, "business_id", signal),
     balances: (shop, signal) =>
       list<Balance>("financial_party_balances", shop, "party_id", signal),
     stock: (shop, signal) =>

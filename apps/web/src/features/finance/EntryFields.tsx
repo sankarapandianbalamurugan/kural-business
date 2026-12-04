@@ -6,6 +6,7 @@ import { useFinanceCopy } from "./copy";
 import {
   blankLine,
   catalogueLine,
+  categories,
   indiaDate,
   methods,
   type Advance,
@@ -25,6 +26,7 @@ export type Options = {
   stock: Stock[];
   bills: LedgerBill[];
   advances: Advance[];
+  originalReference?: number;
 };
 
 function LineFields({
@@ -79,7 +81,8 @@ function LineFields({
       </label>
       {item && (
         <p className="catalog-subtle">
-          {label("availableStock")}: {quantity / 1000} {item.unit}
+          {label("availableStock")} ({label("today")}): {quantity / 1000}{" "}
+          {item.unit}
         </p>
       )}
       <div className="finance-grid">
@@ -179,6 +182,128 @@ export function EntryFields({
   );
   const full = draft.full || (sale && !draft.party);
   const patch = (part: Partial<Draft>) => change({ ...draft, ...part });
+  if (kind === "opening_stock" || kind === "expense" || kind === "reversal") {
+    const line = draft.lines[0];
+    return (
+      <>
+        {kind === "opening_stock" && (
+          <>
+            <label className="field">
+              {label("item")}
+              <select
+                aria-label={label("item")}
+                required
+                value={line.item}
+                onChange={(e) => {
+                  const selected = options.items.find(
+                    (item) => item.id === e.target.value,
+                  );
+                  patch({
+                    lines: [
+                      selected
+                        ? catalogueLine(selected, "purchase", line.quantity)
+                        : { ...blankLine },
+                    ],
+                  });
+                }}
+              >
+                <option value="">{label("choose")}</option>
+                {options.items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.unit}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="finance-grid">
+              <Field
+                label={label("quantity")}
+                inputMode="decimal"
+                required
+                value={line.quantity}
+                onChange={(e) =>
+                  patch({ lines: [{ ...line, quantity: e.target.value }] })
+                }
+              />
+              <Field
+                label={label("price")}
+                inputMode="decimal"
+                required
+                value={line.price}
+                onChange={(e) =>
+                  patch({ lines: [{ ...line, price: e.target.value }] })
+                }
+              />
+            </div>
+          </>
+        )}
+        {kind === "expense" && (
+          <>
+            <Field
+              label={label("amount")}
+              inputMode="decimal"
+              required
+              value={draft.amount}
+              onChange={(e) => patch({ amount: e.target.value })}
+            />
+            <div className="finance-grid">
+              <label className="field">
+                {label("expenseCategory")}
+                <select
+                  aria-label={label("expenseCategory")}
+                  value={draft.category}
+                  onChange={(e) => patch({ category: e.target.value })}
+                >
+                  {categories.map((category) => (
+                    <option key={category} value={category}>
+                      {label(category)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                {label("method")}
+                <select
+                  aria-label={label("method")}
+                  value={draft.method}
+                  onChange={(e) => patch({ method: e.target.value })}
+                >
+                  {methods.map((method) => (
+                    <option key={method} value={method}>
+                      {label(method)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </>
+        )}
+        {kind === "reversal" && (
+          <>
+            <p>
+              {label("reference")}: KB-{options.originalReference}
+            </p>
+            <p>{label("reversalHint")}</p>
+          </>
+        )}
+        <Field
+          label={label("date")}
+          type="date"
+          max={indiaDate()}
+          required
+          value={draft.date}
+          onChange={(e) => patch({ date: e.target.value })}
+        />
+        <Field
+          label={label(kind === "reversal" ? "reversalReason" : "notes")}
+          required={kind === "reversal"}
+          maxLength={500}
+          value={draft.note}
+          onChange={(e) => patch({ note: e.target.value })}
+        />
+      </>
+    );
+  }
   return (
     <>
       <Search

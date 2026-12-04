@@ -244,6 +244,7 @@ begin
   ), item_checks as (
     select item_id,
       coalesce(sum(delta) filter (where posting_number is not null), 0) as current_before,
+      max(balance - delta) filter (where posting_number is null) as before_on_date,
       max(balance) filter (where posting_number is null) as after_on_date,
       sum(delta) as current_after,
       min(balance) as min_balance, max(balance) as max_balance
@@ -251,6 +252,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'item_id', item_id, 'before_thousandths', current_before::text,
+    'before_on_date_thousandths', before_on_date::text,
     'after_on_date_thousandths', after_on_date::text,
     'after_thousandths', current_after::text
   ) order by item_id), '[]'::jsonb),

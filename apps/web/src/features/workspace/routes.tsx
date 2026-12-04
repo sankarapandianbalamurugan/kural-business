@@ -1,3 +1,4 @@
+import { FinanceLinks } from "../finance/Reports";
 import { useFinanceCopy } from "../finance/copy";
 import { entryKinds } from "../finance/model";
 import { useState } from "react";
@@ -61,19 +62,18 @@ export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
         >
           {financialActions && canPost ? (
             <div className="finance-quick">
-              {entryKinds.map((kind) => (
-                <Link
-                  className="button"
-                  key={kind}
-                  to={`/transactions/new/${kind}`}
-                  onClick={() => setActionsOpen(false)}
-                >
-                  {label(kind)}
-                </Link>
-              ))}
-              <Button disabled>
-                {label("expense")} · {label("unavailable")}
-              </Button>
+              {entryKinds
+                .filter((kind) => kind !== "reversal")
+                .map((kind) => (
+                  <Link
+                    className="button"
+                    key={kind}
+                    to={`/transactions/new/${kind}`}
+                    onClick={() => setActionsOpen(false)}
+                  >
+                    {label(kind)}
+                  </Link>
+                ))}
             </div>
           ) : (
             <p>{t.billingPending}</p>
@@ -86,7 +86,9 @@ export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
 
 export function WorkspacePage({
   section,
+  finance,
 }: {
+  finance?: boolean;
   section: (typeof sections)[number];
 }) {
   const { t } = useLocale();
@@ -97,6 +99,7 @@ export function WorkspacePage({
         <h2>{t.foundation}</h2>
         <p>{t[section.description]}</p>
       </Card>
+      {finance && ["home", "more"].includes(section.key) && <FinanceLinks />}
       {section.key === "more" && (
         <Card tone="sage">
           <div className="access-links">

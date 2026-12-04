@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { useSession } from "../auth/session";
@@ -15,7 +15,7 @@ import {
   wireDraft,
   type Attempt,
   type EntryKind,
-  type Posted,
+  type Submission,
   type Quote,
   type WirePayload,
 } from "./model";
@@ -23,46 +23,18 @@ import type { FinanceService } from "./service";
 import { BillsLink, FinancialLines, Money, Summary } from "./shared";
 
 type Review = { payload: WirePayload; quote: Quote };
-type Recovery = { kind: EntryKind; attempt: Attempt };
+function entryKind(
+  payload: WirePayload,
+  parties: Options["parties"],
+): EntryKind {
+  if (payload.kind === "opening_balance")
+    return parties.find((row) => row.id === payload.party_id)?.kind ===
+      "supplier"
+      ? "opening-supplier"
+      : "opening-customer";
+  return payload.kind as EntryKind;
+}
 
-function resume(key: string): Recovery | null {
-  try {
-    const saved = JSON.parse(
-      sessionStorage.getItem(key) ?? "null",
-    ) as Recovery | null;
-    if (
-      saved &&
-      entryKinds.includes(saved.kind) &&
-      /^[0-9a-f-]{36}$/i.test(saved.attempt.request) &&
-      /^[0-9a-f]{64}$/.test(saved.attempt.confirmation) &&
-      saved.attempt.payload &&
-      !Array.isArray(saved.attempt.payload)
-    )
-      return saved;
-  } catch {
-    /* A malformed browser entry cannot be submitted. */
-  }
-  return null;
-}
-function retain(key: string, value: Recovery) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* The mounted screen retains the attempt in memory. */
-  }
-}
-function forget(key: string, id: string) {
-  try {
-    if (resume(key)?.attempt.request === id) sessionStorage.removeItem(key);
-  } catch {
-    /* Storage is optional. */
-  }
-}
-function code(error: unknown) {
-  return error && typeof error === "object" && "code" in error
-    ? error.code
-    : "";
-}
 function quoteError(error: unknown) {
   return error &&
     typeof error === "object" &&
@@ -75,7 +47,9 @@ function quoteError(error: unknown) {
 function ReviewCard({
   quote,
   options,
+  payload,
 }: {
+  payload: WirePayload;
   quote: Quote;
   options: Options | undefined;
 }) {
@@ -86,6 +60,21 @@ function ReviewCard({
         <strong>{quote.party_name ?? label("noParty")}</strong> ·{" "}
         {quote.business_date}
       </p>
+      {payload.kind === "reversal" && (
+        <>
+          {options?.originalReference && (
+            <p>
+              {label("reference")}: KB-{options.originalReference}
+            </p>
+          )}
+          <p>{label("reversalHint")}</p>
+        </>
+      )}
+      {typeof payload.note === "string" && (
+        <p>
+          {label("note")}: {payload.note}
+        </p>
+      )}
       <FinancialLines lines={quote.lines} />
       <Summary
         rows={[
@@ -132,7 +121,7 @@ function ReviewCard({
       )}
       {!!quote.stock.length && (
         <>
-          <h2>{label("stockOnDate")}</h2>
+          <h2>{label("availableStock")}</h2>
           <ul className="finance-allocations">
             {quote.stock.map((stock) => {
               const item =
@@ -145,10 +134,18 @@ function ReviewCard({
                   <span>
                     {name} · {item?.unit}
                   </span>
-                  <span>
-                    {Number(stock.before_thousandths) / 1000} →{" "}
-                    {Number(stock.after_on_date_thousandths) / 1000}
-                  </span>
+                  <div>
+                    <div>
+                      {label("transactionDateStock")}:{" "}
+                      {Number(stock.before_on_date_thousandths) / 1000} →{" "}
+                      {Number(stock.after_on_date_thousandths) / 1000}
+                    </div>
+                    <div>
+                      {label("currentStock")}:{" "}
+                      {Number(stock.before_thousandths) / 1000} →{" "}
+                      {Number(stock.after_thousandths) / 1000}
+                    </div>
+                  </div>
                 </li>
               );
             })}
@@ -162,26 +159,29 @@ function ReviewCard({
 function Editor({
   initialKind,
   business,
-  user,
+  original,
   service,
   catalog,
 }: {
   initialKind: EntryKind;
   business: string;
-  user: string;
+  original: string;
   service: FinanceService;
   catalog: CatalogService;
 }) {
   const { label, t } = useFinanceCopy();
-  const storageKey = `kural:pending-finance:${user}:${business}`;
-  const [initial] = useState(() => resume(storageKey));
-  const kind = initial?.kind ?? initialKind;
-  const [draft, setDraft] = useState(() =>
-    initial ? draftFromWire(initial.attempt.payload) : newDraft(),
-  );
+  const [kind, setKind] = useState(initialKind);
+  const [draft, setDraft] = useState(() => ({ ...newDraft(), original }));
   const [review, setReview] = useState<Review | null>(null);
-  const [recovery, setRecovery] = useState<Recovery | null>(initial);
-  const [result, setResult] = useState<Posted | null>(null);
+  const [submission, setSubmission] = useState<Submission | null>(null);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const loadSubmission = useCallback(
+    async (signal: AbortSignal) => [await service.submission(business, signal)],
+    [business, service],
+  );
+  const initial = useRecords(loadSubmission);
+  const recovery = submission ?? initial.rows[0];
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<
     | "invalid"
@@ -196,7 +196,8 @@ function Editor({
 
   const load = useCallback(
     async (signal: AbortSignal): Promise<Options[]> => {
-      const trade = kind === "sale" || kind === "purchase";
+      const trade =
+        kind === "sale" || kind === "purchase" || kind === "opening_stock";
       const allocation =
         kind === "payment" || kind === "collection" || kind === "apply_advance";
       const [parties, items, balances, stock, bills, advances] =
@@ -212,9 +213,23 @@ function Editor({
             ? service.advances(business, signal)
             : Promise.resolve([]),
         ]);
-      return [{ parties, items, balances, stock, bills, advances }];
+      const target =
+        initialKind === "reversal" && original
+          ? await service.detail(business, original, signal)
+          : null;
+      return [
+        {
+          parties,
+          items,
+          balances,
+          stock,
+          bills,
+          advances,
+          originalReference: target?.transaction.posting_number,
+        },
+      ];
     },
-    [business, catalog, kind, service],
+    [business, catalog, initialKind, kind, original, service],
   );
   const options = useRecords(load);
   const rows = options.rows[0];
@@ -243,81 +258,145 @@ function Editor({
       setNotice("invalid");
     }
   }
-  async function post() {
-    if (
-      busy.current ||
-      (!recovery && (!review || review.quote.requires_advance_confirmation))
-    )
-      return;
-    const envelope =
-      recovery ??
-      (review
-        ? {
-            kind,
-            attempt: {
+  async function resolve(action: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setUncertain(false);
+    try {
+      await action();
+    } catch {
+      setUncertain(true);
+    } finally {
+      setPending(false);
+      busy.current = false;
+    }
+  }
+  function send() {
+    void resolve(async () => {
+      const envelope =
+        attempt ??
+        (review
+          ? {
               request: crypto.randomUUID(),
               payload: review.payload,
               confirmation: review.quote.confirmation,
-            },
-          }
-        : null);
-    if (!envelope) return;
-    busy.current = true;
-    setPending(true);
-    setNotice(null);
-    retain(storageKey, envelope);
-    try {
-      const posted = await service.post(business, envelope.attempt);
-      forget(storageKey, envelope.attempt.request);
-      setRecovery(null);
-      setResult(posted);
-    } catch (error) {
-      if (code(error) === "PT409") {
-        forget(storageKey, envelope.attempt.request);
-        setRecovery(null);
+            }
+          : null);
+      if (!envelope || recovery?.state !== "none") return;
+      setAttempt(envelope);
+      const staged = await service.stage(
+        business,
+        envelope,
+        recovery.generation,
+      );
+      setSubmission(staged);
+      if (staged.state === "none") {
+        setAttempt(null);
         setReview(null);
-        try {
-          setReview({
-            payload: envelope.attempt.payload,
-            quote: await service.preview(business, envelope.attempt.payload),
-          });
-          setNotice("stale");
-        } catch {
-          setNotice("staleFailed");
-          options.reload();
-        }
-      } else {
-        setRecovery(envelope);
-        setNotice("unknown");
+        setNotice("staleFailed");
       }
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
+      if (staged.state === "pending" && staged.request === envelope.request)
+        setSubmission(await service.submit(business, staged.request));
+    });
   }
-
-  if (result)
+  function resume(request: string) {
+    void resolve(async () =>
+      setSubmission(await service.submit(business, request)),
+    );
+  }
+  function acknowledge(
+    outcome: Extract<Submission, { state: "posted" | "review_required" }>,
+  ) {
+    void resolve(async () => {
+      await service.acknowledge(business, outcome.request);
+      setAttempt(null);
+      setSubmission(await service.submission(business));
+      setReview(null);
+      if (outcome.state === "posted") {
+        setKind(initialKind);
+        setDraft({ ...newDraft(), original });
+        options.reload();
+        return;
+      }
+      const draftKind = entryKind(outcome.payload, rows?.parties ?? []);
+      setKind(draftKind);
+      setDraft(draftFromWire(outcome.payload));
+      const payload = { ...outcome.payload };
+      delete payload.allow_advance;
+      try {
+        setReview({ payload, quote: await service.preview(business, payload) });
+        setNotice("stale");
+      } catch {
+        setNotice("staleFailed");
+      }
+    });
+  }
+  if (!recovery)
+    return (
+      <section className="finance-page">
+        <h1>{label(kind)}</h1>
+        {initial.status === "error" && (
+          <p role="alert">{label("recoveryLoadError")}</p>
+        )}
+        <RecordsState status={initial.status} retry={initial.reload} />
+      </section>
+    );
+  if (recovery.state === "posted")
     return (
       <section className="finance-page">
         <h1>{label("success")}</h1>
         <Card tone="sage">
           <p role="status">
-            <strong>{result.reference}</strong> ·{" "}
-            <Money value={result.total_paise} />
+            <strong>{recovery.result.reference}</strong> ·{" "}
+            <Money value={recovery.result.total_paise} />
           </p>
-          <Link className="button primary" to={`/bills/${result.id}`}>
-            {label("viewBill")}
-          </Link>
+          <div className="access-links">
+            <Link
+              className="button primary"
+              to={`/bills/${recovery.result.id}`}
+            >
+              {label("viewBill")}
+            </Link>
+            <Button disabled={pending} onClick={() => acknowledge(recovery)}>
+              {label("continue")}
+            </Button>
+          </div>
+          {uncertain && <p role="alert">{label("unknown")}</p>}
         </Card>
       </section>
     );
-  if (recovery)
+  if (recovery.state === "review_required")
+    return (
+      <section className="finance-page">
+        <h1>{label("review")}</h1>
+        <Card>
+          <p role="alert">{label("stale")}</p>
+          <Button
+            primary
+            disabled={pending || options.status !== "ready"}
+            onClick={() => acknowledge(recovery)}
+          >
+            {label("review")}
+          </Button>
+          <RecordsState status={options.status} retry={options.reload} />
+          {uncertain && <p role="alert">{label("unknown")}</p>}
+        </Card>
+      </section>
+    );
+  if (recovery.state === "pending" || uncertain)
     return (
       <section className="finance-page">
         <h1>{label("recovery")}</h1>
         <Card>
           <p role="alert">{label("unknown")}</p>
-          <Button primary disabled={pending} onClick={() => void post()}>
+          <Button
+            primary
+            disabled={pending}
+            onClick={() =>
+              recovery.state === "pending" ? resume(recovery.request) : send()
+            }
+          >
             {pending ? t.working : label("retryPost")}
           </Button>
         </Card>
@@ -329,7 +408,11 @@ function Editor({
         <h1>{label("review")}</h1>
         <Card>
           {notice && <p role="alert">{label(notice)}</p>}
-          <ReviewCard quote={review.quote} options={rows} />
+          <ReviewCard
+            quote={review.quote}
+            options={rows}
+            payload={review.payload}
+          />
           <div className="access-links">
             {review.quote.requires_advance_confirmation ? (
               <Button
@@ -342,7 +425,7 @@ function Editor({
                 {label("advanceApproval")}
               </Button>
             ) : (
-              <Button primary disabled={pending} onClick={() => void post()}>
+              <Button primary disabled={pending} onClick={send}>
                 {pending ? t.working : label("confirm")}
               </Button>
             )}
@@ -355,6 +438,11 @@ function Editor({
             >
               {label("edit")}
             </Button>
+            {!pending && (
+              <Link className="button" to="/bills">
+                {label("cancelDraft")}
+              </Link>
+            )}
           </div>
         </Card>
       </section>
@@ -401,7 +489,13 @@ export function TransactionPage({
   const { activeBusiness } = useBusiness();
   const { state } = useSession();
   const kind = useParams().kind as EntryKind;
-  if (!entryKinds.includes(kind)) return <Navigate to="/bills" replace />;
+  const [params] = useSearchParams();
+  const original = params.get("original") ?? "";
+  if (
+    !entryKinds.includes(kind) ||
+    (kind === "reversal" && !/^[0-9a-f-]{36}$/i.test(original))
+  )
+    return <Navigate to="/bills" replace />;
   if (!activeBusiness || state.status !== "authenticated")
     return <Navigate to="/" replace />;
   if (!["owner", "manager"].includes(activeBusiness.role))
@@ -413,10 +507,10 @@ export function TransactionPage({
     );
   return (
     <Editor
-      key={`${activeBusiness.id}:${kind}`}
+      key={`${state.userId}:${activeBusiness.id}:${kind}:${original}`}
       initialKind={kind}
       business={activeBusiness.id}
-      user={state.userId}
+      original={original}
       service={service}
       catalog={catalog}
     />

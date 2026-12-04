@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -8,9 +10,16 @@ import type { CatalogService } from "./service";
 import { RecordsState, Search } from "./shared";
 import { useRecords } from "./useRecords";
 
-export function PartiesPage({ service }: { service: CatalogService }) {
+export function PartiesPage({
+  service,
+  finance,
+}: {
+  service: CatalogService;
+  finance?: boolean;
+}) {
   const { t, label } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
+  const { label: financeLabel } = useFinanceCopy();
   const businessId = activeBusiness?.id ?? "";
   const writable =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
@@ -120,7 +129,15 @@ export function PartiesPage({ service }: { service: CatalogService }) {
             {label(party.archived ? "archived" : "active")}
           </p>
           {party.has_transactions && <p>{label("locked")}</p>}
-          <p className="catalog-subtle">{label("openingPending")}</p>
+          {finance ? (
+            <Link to={`/finance/ledger?side=${party.kind}&party=${party.id}`}>
+              {financeLabel(
+                party.kind === "supplier" ? "supplierLedger" : "customerLedger",
+              )}
+            </Link>
+          ) : (
+            <p className="catalog-subtle">{label("openingPending")}</p>
+          )}
           {error && (
             <p role="alert" className="access-error">
               {label(error)}

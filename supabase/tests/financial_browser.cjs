@@ -105,23 +105,22 @@ const rpc = (name, body, expected = 200) =>
       p_confirmation: q.confirmation,
     });
   }
-  await direct({
-    kind: "opening_stock",
-    business_date: "2026-01-10",
-    lines: [{ item_id: item, quantity_thousandths: 10000, unit_paise: 10000 }],
-  });
-  const b = await chromium.launch({
-    executablePath,
-    args: [
-      "--disable-dev-shm-usage",
-      "--no-proxy-server",
-      "--no-zygote",
-      "--single-process",
-    ],
-  });
+  const launch = () =>
+    chromium.launch({
+      executablePath,
+      args: [
+        "--disable-dev-shm-usage",
+        "--no-proxy-server",
+        "--no-zygote",
+        "--single-process",
+      ],
+    });
+  let b = await launch();
   let page;
   try {
-    page = await b.newPage({ viewport: { width: 390, height: 844 } });
+    page = await (
+      await b.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
     page.setDefaultTimeout(8000);
     const button = (name) => page.getByRole("button", { name, exact: true });
     const heading = (name) => page.getByRole("heading", { name, exact: true });
@@ -133,15 +132,20 @@ const rpc = (name, body, expected = 200) =>
         fullPage: true,
         animations: "disabled",
       });
+    async function signIn() {
+      await page.goto(ui);
+      await button("English").or(heading("Email login")).first().waitFor();
+      if ((await heading("Email login").count()) === 0)
+        await button("English").click();
+      await heading("Email login").waitFor();
+      await page.getByLabel(/^Email/).fill(email);
+      await page.getByLabel(/^Password/).fill(password);
+      await button("Sign in").click();
+      await button(name).click();
+      await page.getByRole("link", { name, exact: true }).waitFor();
+    }
     stage = "real login";
-    await page.goto(ui);
-    await button("English").click();
-    await heading("Email login").waitFor();
-    await page.getByLabel(/^Email/).fill(email);
-    await page.getByLabel(/^Password/).fill(password);
-    await button("Sign in").click();
-    await button(name).click();
-    await page.getByRole("link", { name, exact: true }).waitFor();
+    await signIn();
     for (const path of ["", "parties", "bills"]) {
       await page.goto(ui + "/" + path);
       await button("Business actions").click();
@@ -159,9 +163,13 @@ const rpc = (name, body, expected = 200) =>
       await button("Review transaction").click();
       await heading("Review transaction").waitFor();
     };
-    const post = async () => {
+    const confirm = async () => {
       await button("Confirm and post").click();
       await heading("Transaction posted").waitFor();
+    };
+    const post = async () => {
+      await confirm();
+      await button("Continue").click();
     };
     const date = (d) => input("Business date").fill("2026-01-" + d);
     const party = (role, id) => input(role).selectOption(id);
@@ -170,6 +178,13 @@ const rpc = (name, body, expected = 200) =>
         .getByRole("group", { name: "Item line " + n, exact: true })
         .getByLabel("Item", { exact: true })
         .selectOption(id);
+    await entry("opening_stock");
+    await input("Item").selectOption(item);
+    await input("Quantity").fill("10");
+    await date("10");
+    await snap("16-opening-stock-mobile");
+    await review();
+    await post();
     for (const [kind, role, id] of [
       ["opening-customer", "Customer", c],
       ["opening-supplier", "Supplier", s],
@@ -199,8 +214,9 @@ const rpc = (name, body, expected = 200) =>
     await snap("03-item-sale-mobile");
     await review();
     await snap("04-review-mobile");
-    await post();
+    await confirm();
     await snap("05-success-mobile");
+    await button("Continue").click();
     for (const [d, value] of [
       ["14", "0"],
       ["15", "25"],
@@ -222,6 +238,23 @@ const rpc = (name, body, expected = 200) =>
     await input("Quantity").fill("999");
     await button("Review transaction").click();
     await page.getByText(/make stock negative/).waitFor();
+    await direct({
+      kind: "purchase",
+      business_date: "2026-01-25",
+      party_id: s,
+      paid_paise: 0,
+      lines: [{ item_id: item, quantity_thousandths: 3000, unit_paise: 10000 }],
+    });
+    await entry("sale");
+    await party("Customer", c);
+    await date("11");
+    await line(1, item);
+    await review();
+    await page
+      .getByText(/Stock on transaction date before → after: 10 → 9/)
+      .waitFor();
+    await page.getByText(/Current stock before → after: 13 → 12/).waitFor();
+    await snap("17-backdated-review-mobile");
     await entry("collection");
     await party("Customer", c);
     await date("16");
@@ -280,38 +313,165 @@ const rpc = (name, body, expected = 200) =>
     });
     await button("Confirm and post").click();
     await page.getByText(/Details changed/).waitFor();
-    await heading("Review transaction").waitFor();
+    await button("Review transaction").click();
     await button("Review excess as an advance").click();
     await button("Confirm and post").waitFor();
-    let calls = [];
+    stage = "concurrent tabs, lost response and reopened browser";
+    const submissions = [];
+    const staged = [];
     await page.route(
-      "**/rest/v1/rpc/post_financial_transaction",
+      "**/rest/v1/rpc/stage_financial_submission",
       async (route) => {
-        calls.push(route.request().postDataJSON());
-        if (calls.length === 1) {
-          const response = await route.fetch();
-          assert.equal(response.status(), 200);
-          await route.abort();
-        } else await route.continue();
+        staged.push(route.request().postDataJSON());
+        await route.continue();
       },
     );
+    const submitEndpoint = "**/rest/v1/rpc/submit_staged_financial_transaction";
+    await page.route(submitEndpoint, async (route) => {
+      submissions.push(route.request().postDataJSON());
+      await route.abort();
+    });
     await button("Confirm and post").evaluate((el) => {
       el.click();
       el.click();
     });
     await heading("Pending submission").waitFor();
-    assert.equal(calls.length, 1);
-    await page.reload();
-    await heading("Pending submission").waitFor();
-    await button("Retry same submission").click();
+    await snap("18-recovery-mobile");
+    assert.equal(staged.length, 1);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].p_request, staged[0].p_request);
+    const tab = await page.context().newPage();
+    await tab.goto(ui + "/transactions/new/sale");
+    await tab.getByRole("heading", { name: "Pending submission" }).waitFor();
+    let lostResponse;
+    const serverResponded = new Promise((resolve) => {
+      lostResponse = resolve;
+    });
+    await tab.route(submitEndpoint, async (route) => {
+      submissions.push(route.request().postDataJSON());
+      const res = await route.fetch();
+      await route.abort();
+      lostResponse(res.status());
+    });
+    await tab.getByRole("button", { name: "Retry same submission" }).click();
+    assert.equal(await serverResponded, 200);
+    const posted = await rpc("financial_submission_status", {
+      p_business: shop,
+    });
+    assert.equal(posted.state, "posted");
+    assert.deepEqual(submissions[0], submissions[1]);
+    await tab.close();
+    await page.goto(ui + "/logout");
+    await button("Log out").click();
+    await heading("Email login").waitFor();
+    await b.close();
+    b = await launch();
+    page = await (
+      await b.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
+    page.setDefaultTimeout(8000);
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "sessionStorage", {
+        get() {
+          throw new DOMException("Storage denied", "SecurityError");
+        },
+      }),
+    );
+    await signIn();
+    await page.goto(ui + "/transactions/new/collection");
     await heading("Transaction posted").waitFor();
-    assert.deepEqual(calls[0], calls[1]);
-    await page.unroute("**/rest/v1/rpc/post_financial_transaction");
+    assert.equal(
+      (await call("/rest/v1/financial_activity?id=eq." + posted.result.id))
+        .length,
+      1,
+    );
     await page.getByRole("link", { name: "View bill" }).click();
     await heading("Bill details").waitFor();
     await page.getByText(/Test Customer/).waitFor();
     await snap("10-bill-details-mobile");
     const details = page.url();
+    stage = "expense, reversal and reports";
+    await entry("expense");
+    await heading("Transaction posted").waitFor();
+    await button("Continue").click();
+    await input("Amount (₹)").fill("80");
+    await input("Expense category").selectOption("rent");
+    await date("22");
+    await snap("19-expense-mobile");
+    await review();
+    await confirm();
+    await page.getByRole("link", { name: "View bill" }).click();
+    await page.getByText("Expense category: Rent").waitFor();
+    const expenseUrl = page.url();
+    await page.goto(ui + "/bills?type=expense");
+    await heading("Expense history").waitFor();
+    await page.getByText(/KB-.*Expense/).waitFor();
+    await snap("20-expense-history-mobile");
+    await page.goto(expenseUrl);
+    await page.getByRole("link", { name: "Reverse transaction" }).click();
+    await button("Continue").click();
+    await input("Reason for reversal").fill("Duplicate test receipt");
+    await date("23");
+    await snap("21-reversal-mobile");
+    await review();
+    await page.getByText("Notes: Duplicate test receipt").waitFor();
+    await snap("22-reversal-review-mobile");
+    await post();
+    await page.goto(expenseUrl);
+    await page.getByText("Reversed", { exact: true }).waitFor();
+    await page.goto(ui + "/finance/summary");
+    await page.getByText("Items in stock", { exact: true }).waitFor();
+    await snap("23-summary-mobile");
+    await page.goto(ui + "/finance/inventory?item=" + item);
+    await heading("Stock movement history").waitFor();
+    await page.getByText(/KB-.*Opening Stock/).waitFor();
+    await snap("24-stock-history-mobile");
+    await page.goto(ui + "/finance/ledger?party=" + c);
+    await page.getByText(/KB-.*Opening Balance/).waitFor();
+    await snap("25-customer-ledger-mobile");
+    await page.goto(ui + "/finance/ledger?side=supplier&party=" + s);
+    await page.getByText(/KB-.*Opening Balance/).waitFor();
+    await snap("26-supplier-ledger-mobile");
+    const scope = "business_id=eq." + shop;
+    const rows = await call("/rest/v1/financial_summary?" + scope);
+    assert.equal(rows[0].expense_paise, "0");
+    const history = await call(
+      "/rest/v1/financial_stock_history?" +
+        scope +
+        "&item_id=eq." +
+        item +
+        "&order=business_date.desc,posting_number.desc",
+    );
+    const current = await call(
+      "/rest/v1/financial_inventory_balances?" + scope + "&item_id=eq." + item,
+    );
+    assert.equal(history[0].balance_thousandths, 13000);
+    assert.equal(
+      current[0].quantity_thousandths,
+      history[0].balance_thousandths,
+    );
+    for (const partyId of [c, s]) {
+      const filter = scope + "&party_id=eq." + partyId;
+      const ledger = await call(
+        "/rest/v1/financial_ledger_history?" +
+          filter +
+          "&order=business_date.desc,posting_number.desc",
+      );
+      const balance = await call("/rest/v1/financial_party_balances?" + filter);
+      assert.equal(ledger[0].due_paise, balance[0].due_paise);
+      assert.equal(ledger[0].advance_paise, balance[0].advance_paise);
+      assert.equal(
+        String(ledger[0].due_paise),
+        rows[0][partyId === c ? "receivable_paise" : "payable_paise"],
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await snap("27-supplier-ledger-desktop");
+    await page.goto(ui + "/finance/inventory?item=" + item);
+    await heading("Stock movement history").waitFor();
+    await snap("28-stock-history-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(details);
     stage = "bills filters, responsive and shop switching";
     await page.getByRole("link", { name: "Bills", exact: true }).click();
     await input("Search customer or supplier").fill("Test Supplier");
@@ -350,11 +510,7 @@ const rpc = (name, body, expected = 200) =>
     await page.getByRole("link", { name, exact: true }).click();
     await button(secondName).click();
     await page.goto(details);
-    await page
-      .getByText(
-        /Could not load records/,
-      )
-      .waitFor();
+    await page.getByText(/Could not load records/).waitFor();
     const lock = await call(
       "/rest/v1/parties?id=eq." + c,
       { name: "Blocked" },
@@ -386,12 +542,27 @@ const rpc = (name, body, expected = 200) =>
     );
     await rpc(
       "preview_financial_transaction",
-      { p_business: shop, p_payload: calls[1].p_payload },
+      { p_business: shop, p_payload: staged[0].p_payload },
       [401, 403],
     );
-    await rpc("post_financial_transaction", calls[1], [401, 403]);
+    await rpc("stage_financial_submission", staged[0], [401, 403]);
+    await rpc(
+      "submit_staged_financial_transaction",
+      submissions[0],
+      [401, 403],
+    );
+    await rpc("financial_submission_status", { p_business: shop }, [401, 403]);
+    for (const view of [
+      "financial_summary",
+      "financial_stock_history",
+      "financial_ledger_history",
+    ])
+      assert.deepEqual(
+        await call("/rest/v1/" + view + "?business_id=eq." + shop),
+        [],
+      );
     console.log(
-      "PASS: local browser financial entry and posting, cash/credit/partial, multiple lines, opening balances, FIFO/manual, advance receipt/use, negative stock, stale quote, duplicate and lost-response retry, Bills filters, responsive Tamil, shop switching, party and item locks.",
+      "PASS: financial workflows, stock history and backdated review, ledgers and summary reconciliation, expenses and reversals, stale review, concurrent tabs, lost response, logout and browser restart with storage blocked, responsive English and Tamil, and cross-shop isolation.",
     );
   } catch (e) {
     console.error("At " + stage + " " + e.message);
