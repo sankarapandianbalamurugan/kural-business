@@ -113,7 +113,11 @@ export interface FinanceService {
     to: string,
     signal: AbortSignal,
   ): Promise<Analytics>;
-  preview(shop: string, payload: WirePayload): Promise<Quote>;
+  preview(
+    shop: string,
+    payload: WirePayload,
+    signal?: AbortSignal,
+  ): Promise<Quote>;
   stage(
     shop: string,
     attempt: Attempt,
@@ -256,14 +260,14 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
       if (!data) throw new Error("Business analytics unavailable");
       return data as unknown as Analytics;
     },
-    async preview(shop, payload) {
-      const { data, error } = await client.rpc(
-        "preview_financial_transaction",
-        {
-          p_business: shop,
-          p_payload: payload,
-        },
-      );
+    async preview(shop, payload, signal) {
+      const query = client.rpc("preview_financial_transaction", {
+        p_business: shop,
+        p_payload: payload,
+      });
+      const { data, error } = await (signal
+        ? query.abortSignal(signal)
+        : query);
       if (error) throw error;
       const result = data as unknown as Quote | null;
       if (!result?.confirmation) throw new Error("Missing preview");

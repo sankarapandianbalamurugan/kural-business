@@ -152,7 +152,10 @@ export function App({
                     services?.finance && section.key === "home" ? (
                       <AnalyticsPage service={services.finance} />
                     ) : services?.finance && section.key === "bills" ? (
-                      <BillsPage service={services.finance} />
+                      <BillsPage
+                        service={services.finance}
+                        invoices={Boolean(services.invoices)}
+                      />
                     ) : services?.catalog && section.key === "parties" ? (
                       <PartiesPage
                         service={services.catalog}

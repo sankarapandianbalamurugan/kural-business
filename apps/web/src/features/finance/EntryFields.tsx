@@ -18,6 +18,7 @@ import {
   type EntryLine,
   type LedgerBill,
   type Stock,
+  type Quote,
 } from "./model";
 import { Money, Summary } from "./shared";
 
@@ -40,6 +41,7 @@ function LineFields({
   side,
   change,
   remove,
+  total,
 }: {
   line: EntryLine;
   catalog: CatalogService;
@@ -49,6 +51,7 @@ function LineFields({
   side: "sale" | "purchase";
   change(value: EntryLine): void;
   remove?: () => void;
+  total?: string | number;
 }) {
   const { label } = useFinanceCopy();
   const find = useCallback(
@@ -134,6 +137,11 @@ function LineFields({
           onChange={(e) => change({ ...line, discount: e.target.value })}
         />
       </div>
+      {total != null && (
+        <p>
+          {label("total")}: <Money value={total} />
+        </p>
+      )}
       {remove && (
         <Button
           aria-label={label("removeLine")}
@@ -162,6 +170,7 @@ export function EntryFields({
   options,
   catalog,
   shop,
+  estimate,
   change,
 }: {
   kind: EntryKind;
@@ -169,6 +178,7 @@ export function EntryFields({
   options: Options;
   catalog: CatalogService;
   shop: string;
+  estimate?: Quote;
   change(value: Draft): void;
 }) {
   const { label } = useFinanceCopy();
@@ -384,6 +394,7 @@ export function EntryFields({
               line={line}
               catalog={catalog}
               shop={shop}
+              total={estimate?.lines[index]?.total_paise}
               items={options.items}
               stock={options.stock}
               side={sale ? "sale" : "purchase"}

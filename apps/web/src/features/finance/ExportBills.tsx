@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { downloadCsv } from "../catalog/csv";
@@ -10,40 +10,88 @@ export function ExportBills({
   shop,
   filters,
   disabled = false,
+  ledger = false,
 }: {
   service: FinanceService;
   shop: string;
   filters: BillFilters;
   disabled?: boolean;
+  ledger?: boolean;
 }) {
   const { locale } = useFinanceCopy();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const title =
-    locale === "ta"
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), [shop]);
+  const title = ledger
+    ? locale === "ta"
+      ? "பேரேட்டை CSV ஆக ஏற்றுமதி செய்க"
+      : "Export party ledger as CSV"
+    : locale === "ta"
       ? "தேர்ந்தெடுத்த பதிவுகளை CSV ஆக ஏற்றுமதி செய்க"
       : "Export matching bills as CSV";
   async function download() {
-    if (busy) return;
+    if (request.current || (ledger && !filters.party)) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(45000),
+    ]);
     setBusy(true);
     setError(false);
     try {
       const rows: (string | number | null)[][] = [
-        [
-          "Reference",
-          "Type",
-          "Party",
-          "Business date",
-          "Total paise",
-          "Paid paise",
-          "Outstanding paise",
-          "Status",
-        ],
+        ledger
+          ? [
+              "Reference",
+              "Type",
+              "Business date",
+              "Due change paise",
+              "Advance change paise",
+              "Due paise",
+              "Advance paise",
+            ]
+          : [
+              "Reference",
+              "Type",
+              "Party",
+              "Business date",
+              "Total paise",
+              "Paid paise",
+              "Outstanding paise",
+              "Status",
+            ],
       ];
-      const signal = AbortSignal.timeout(45000);
       let before: BillCursor | undefined;
       for (let page = 0; page < 500; page++) {
+        if (ledger && filters.party) {
+          const batch = await service.ledger(
+            shop,
+            filters.party,
+            signal,
+            before,
+          );
+          signal.throwIfAborted();
+          for (const row of batch.slice(0, 50))
+            rows.push([
+              `KB-${row.posting_number}`,
+              row.kind,
+              row.business_date,
+              row.due_delta_paise,
+              row.advance_delta_paise,
+              row.due_paise,
+              row.advance_paise,
+            ]);
+          if (batch.length <= 50) {
+            downloadCsv("ledger.csv", rows);
+            return;
+          }
+          before = batch[49];
+          continue;
+        }
         const batch = await service.bills(shop, { ...filters, before }, signal);
+        signal.throwIfAborted();
         for (const row of batch.slice(0, 50))
           rows.push([
             `KB-${row.posting_number}`,
@@ -63,8 +111,9 @@ export function ExportBills({
       }
       setError(true);
     } catch {
-      setError(true);
+      if (!controller.signal.aborted) setError(true);
     } finally {
+      request.current = null;
       setBusy(false);
     }
   }

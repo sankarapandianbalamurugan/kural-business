@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import type { SettingsService } from "../settings/service";
 import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
@@ -201,9 +202,25 @@ export function ItemsPage({
   if (form === "new" || form === "edit")
     return (
       <>
-        <h1>
-          {form === "edit" ? label("edit") + " · " + t.items : label("addItem")}
-        </h1>
+        <SectionHeader
+          title={
+            form === "edit" ? label("edit") + " · " + t.items : label("addItem")
+          }
+          back={{
+            label: label("back"),
+            onClick: () => {
+              if (
+                !records.pending &&
+                window.confirm(
+                  locale === "ta"
+                    ? "சேமிக்காத மாற்றங்களை கைவிடவா?"
+                    : "Leave this form and discard unsaved changes?",
+                )
+              )
+                reset();
+            },
+          }}
+        />
         <Card>
           <form onSubmit={submit}>
             <fieldset disabled={records.pending}>
@@ -294,7 +311,15 @@ export function ItemsPage({
   if (form === "import")
     return (
       <>
-        <h1>{label("import")}</h1>
+        <SectionHeader
+          title={label("import")}
+          back={{
+            label: label("back"),
+            onClick: () => {
+              if (!records.pending) reset();
+            },
+          }}
+        />
         <Card>
           <p>{label("importHelp")}</p>
           <Button
@@ -385,7 +410,16 @@ export function ItemsPage({
   if (item && records.status === "ready")
     return (
       <>
-        <h1>{label("itemDetails")}</h1>
+        <SectionHeader
+          title={label("itemDetails")}
+          back={{
+            label: label("back"),
+            onClick: () => {
+              setSelected(null);
+              reset();
+            },
+          }}
+        />
         <Card className="item-details">
           <h2>{item.name}</h2>
           <p>

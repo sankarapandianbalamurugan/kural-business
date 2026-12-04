@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -67,7 +68,6 @@ export function PartiesPage({
   function setSelected(value: string | null) {
     setParams((old) => {
       const next = new URLSearchParams(old);
-      next.delete("form");
       if (value) next.set("party", value);
       else next.delete("party");
       return next;
@@ -145,7 +145,23 @@ export function PartiesPage({
   if (form)
     return (
       <>
-        <h1>{form === "edit" ? label("edit") + " · " + details : add}</h1>
+        <SectionHeader
+          title={form === "edit" ? label("edit") + " · " + details : add}
+          back={{
+            label: label("back"),
+            onClick: () => {
+              if (
+                !records.pending &&
+                window.confirm(
+                  locale === "ta"
+                    ? "சேமிக்காத மாற்றங்களை கைவிடவா?"
+                    : "Leave this form and discard unsaved changes?",
+                )
+              )
+                reset();
+            },
+          }}
+        />
         <Card>
           <form onSubmit={submit}>
             <fieldset disabled={records.pending}>
@@ -215,6 +231,14 @@ export function PartiesPage({
           {finance && (
             <ExportBills
               service={finance}
+              shop={businessId}
+              filters={{ from: "", to: "", kind: "", party: party.id }}
+            />
+          )}{" "}
+          {finance && (
+            <ExportBills
+              service={finance}
+              ledger
               shop={businessId}
               filters={{ from: "", to: "", kind: "", party: party.id }}
             />
@@ -303,14 +327,6 @@ export function PartiesPage({
                           reset();
                           setPartyMenu(false);
                           setForm("edit");
-                          setParams(
-                            (old) => {
-                              const next = new URLSearchParams(old);
-                              next.set("form", "edit");
-                              return next;
-                            },
-                            { replace: true },
-                          );
                         }}
                         disabled={records.pending}
                       >

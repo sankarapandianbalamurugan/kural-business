@@ -263,6 +263,31 @@ function Editor({
   const options = useRecords(load);
   const rows = options.rows[0];
 
+  const estimate = useRecords(
+    useCallback(
+      async (signal: AbortSignal) => {
+        if (
+          !rows ||
+          pending ||
+          review ||
+          recovery?.state !== "none" ||
+          (kind !== "sale" && kind !== "purchase")
+        )
+          return [];
+        let payload: WirePayload;
+        try {
+          payload = wireDraft(kind, draft);
+        } catch {
+          return [];
+        }
+        await new Promise((resolve) => setTimeout(resolve, 380));
+        signal.throwIfAborted();
+        return [await service.preview(business, payload, signal)];
+      },
+      [business, draft, kind, pending, recovery?.state, review, rows, service],
+    ),
+  );
+  const estimateQuote = estimate.rows[0];
   async function getReview(payload: WirePayload) {
     if (busy.current) return;
     busy.current = true;
@@ -524,8 +549,27 @@ function Editor({
                 options={rows}
                 catalog={catalog}
                 shop={business}
+                estimate={estimateQuote}
                 change={setDraft}
               />
+              {estimateQuote && (
+                <Summary
+                  rows={[
+                    [
+                      label("total"),
+                      <Money value={estimateQuote.total_paise} />,
+                    ],
+                    [
+                      label("paidAmount"),
+                      <Money value={estimateQuote.paid_paise} />,
+                    ],
+                    [
+                      label("pending"),
+                      <Money value={estimateQuote.pending_paise} />,
+                    ],
+                  ]}
+                />
+              )}
               {notice && (
                 <p role="alert" className="access-error">
                   {label(notice)}

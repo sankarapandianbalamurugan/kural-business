@@ -137,6 +137,9 @@ const rpc = (name, body, expected = 200) =>
       await b.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
     page.setDefaultTimeout(8000);
+    page.on("dialog", (dialog) => {
+      if (dialog.type() === "beforeunload") void dialog.accept();
+    });
     const button = (name) => page.getByRole("button", { name, exact: true });
     const heading = (name) => page.getByRole("heading", { name, exact: true });
     const input = (name) => page.getByLabel(name, { exact: true });
@@ -570,6 +573,9 @@ const rpc = (name, body, expected = 200) =>
       await b.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
     page.setDefaultTimeout(8000);
+    page.on("dialog", (dialog) => {
+      if (dialog.type() === "beforeunload") void dialog.accept();
+    });
     await page.addInitScript(() =>
       Object.defineProperty(window, "sessionStorage", {
         get() {
@@ -606,7 +612,7 @@ const rpc = (name, body, expected = 200) =>
     await page.goto(ui + "/bills?type=expense");
     await heading("Expense history").waitFor();
     await page
-      .getByRole("link", { name: /Expense.*KB-/ })
+      .getByRole("link", { name: "Expense", exact: true })
       .first()
       .waitFor();
     await snap("20-expense-history-mobile");
@@ -727,7 +733,7 @@ const rpc = (name, body, expected = 200) =>
     await input("From date").fill("2026-01-12");
     await input("To date").fill("2026-01-12");
     await page
-      .getByRole("link", { name: /Test Supplier.*Add Purchase/ })
+      .getByRole("link", { name: "Test Supplier", exact: true })
       .first()
       .waitFor();
     await snap("11-bills-mobile");

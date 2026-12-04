@@ -8,9 +8,11 @@ import { Money } from "./shared";
 export function ActivityCard({
   row,
   currentBalance = false,
+  invoices = false,
 }: {
   row: Activity;
   currentBalance?: boolean;
+  invoices?: boolean;
 }) {
   const { label, locale } = useFinanceCopy();
   const trade = row.kind === "sale" || row.kind === "purchase";
@@ -33,7 +35,7 @@ export function ActivityCard({
             <span>KB-{row.posting_number}</span>
           </div>
         </div>
-        <BillActions row={row} />
+        <BillActions row={row} invoice={invoices} />
       </div>
       <p className="home-activity-date">
         <time dateTime={row.business_date}>{row.business_date}</time>

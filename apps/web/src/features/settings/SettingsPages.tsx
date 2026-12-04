@@ -134,6 +134,7 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
         <label className="field">
           {l("Language", "மொழி")}
           <select
+            aria-label={l("Language", "மொழி")}
             disabled={languageBusy}
             value={locale}
             onChange={(event) =>

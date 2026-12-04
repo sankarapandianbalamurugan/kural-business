@@ -440,3 +440,12 @@
   justify-content: flex-start;
   text-align: start;
 }
+.section-header {
+  justify-content: flex-start;
+}
+.section-header > h1 {
+  flex: 1;
+}
+.home-activity-controls button[aria-haspopup="dialog"] .icon {
+  transform: rotate(90deg);
+}

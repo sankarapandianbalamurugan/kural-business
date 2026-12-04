@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Card, Field } from "../../components/ui";
@@ -59,7 +60,13 @@ function BillAmounts({ bill }: { bill: Activity }) {
   );
 }
 
-export function BillsPage({ service }: { service: FinanceService }) {
+export function BillsPage({
+  service,
+  invoices,
+}: {
+  service: FinanceService;
+  invoices?: boolean;
+}) {
   const { label, t } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const business = activeBusiness?.id ?? "";
@@ -94,15 +101,17 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const last = bills.at(-1);
   return (
     <section className="finance-page bills-page">
-      <div className="catalog-title">
-        <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
-        <ExportBills
-          service={service}
-          shop={business}
-          filters={{ kind, from, to, search }}
-          disabled={invalid}
-        />
-      </div>
+      <SectionHeader
+        title={label(kind === "expense" ? "expenseHistory" : "bills")}
+        actions={
+          <ExportBills
+            service={service}
+            shop={business}
+            filters={{ kind, from, to, search }}
+            disabled={invalid}
+          />
+        }
+      />
       <Search
         value={search}
         change={setSearch}
@@ -170,7 +179,11 @@ export function BillsPage({ service }: { service: FinanceService }) {
               <ul className="finance-bills">
                 {bills.map((bill) => (
                   <li key={bill.id}>
-                    <ActivityCard row={bill} currentBalance />
+                    <ActivityCard
+                      row={bill}
+                      currentBalance
+                      invoices={invoices}
+                    />
                   </li>
                 ))}
               </ul>
