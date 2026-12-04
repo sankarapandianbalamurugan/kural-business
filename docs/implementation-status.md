@@ -67,3 +67,7 @@ Comparable final local PostgreSQL sample on the expanded 20,000-row fixture:
 | Inventory replay across full fixture | 1.22 s |
 
 The earlier costing query was cancelled during the large-fixture run. The final query groups line costs in a single pass and joins sale reversals and tax records before calculating outputs. No persisted cost cache or financial write is introduced.
+
+## V0.19
+
+See the [QA report](v0.19-qa-report.md), [functional test matrix](v0.19-functional-test-matrix.md), and [known issues](v0.19-known-issues.md). Device and hosted verification remain separate from local results. The [V0.20 handoff](v0.20-ui-refinement-handoff.md) documents screen behavior and protected financial contracts.

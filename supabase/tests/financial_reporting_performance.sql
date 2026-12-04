@@ -53,4 +53,15 @@ select jsonb_array_length(public.financial_report_export(:'shop','purchase',null
 select 'Weighted average full replay';
 explain (analyze,buffers,timing off) select public.inventory_cost_report(:'shop','2024-01-01','2026-12-04');
 select public.inventory_cost_report(:'shop','2024-01-01','2026-12-04')->>'inventory_paise' = '1000000' as valued_all;
+reset role;
+insert into public.financial_transactions(business_id,posting_number,kind,business_date,party_id,total_paise,paid_paise,cash_delta_paise,created_by)
+select :'shop',n,'purchase',date '2026-01-13',:'party',50,0,0,'b1000000-0000-4000-8000-000000000001'
+from generate_series(20001,25001) n;
+set local role authenticated;
+select public.financial_report_export(:'shop','purchase',null,null,null,null,null)=jsonb_build_object('too_large',true) as oversized_export_rejected \gset
+\if :oversized_export_rejected
+  \echo 'PASS: oversized export is rejected without a truncated CSV'
+\else
+  select 1/0 as oversized_export_must_be_rejected;
+\endif
 rollback;

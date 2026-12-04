@@ -133,6 +133,23 @@ assert.match(email, /@example\.test$/);
     await page.getByRole("button", { name: "Business actions" }).click();
     await page.getByRole("link", { name: "Voice entry", exact: true }).click();
     await page.getByRole("button", { name: "Start recording" }).click();
+    await page
+      .getByRole("button", { name: "Discard recording", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Start recording", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .locator("button:not([type=submit])")
+        .filter({ hasText: "Prepare draft" })
+        .count(),
+      0,
+    );
+    await page
+      .getByRole("button", { name: "Start recording", exact: true })
+      .click();
+
     await page.getByRole("button", { name: /Stop recording · [1-9]s/ }).click();
     await page
       .locator("button:not([type=submit])")
@@ -192,8 +209,30 @@ assert.match(email, /@example\.test$/);
       .getByRole("alert")
       .getByText(/Microphone access was denied/)
       .waitFor();
+    await page.unroute("**/functions/v1/voice-draft");
+    await page.route("**/functions/v1/voice-draft", (route) =>
+      route.fulfill({
+        status: 503,
+        headers: { "Access-Control-Allow-Origin": ui },
+        json: { error: "provider_not_configured" },
+      }),
+    );
+    await page
+      .getByLabel("Type the command or clarification")
+      .fill("Synthetic shop expense");
+    await page
+      .getByRole("button", { name: "Prepare draft", exact: true })
+      .click();
+    await page.getByText(/Voice processing is unavailable/).waitFor();
+    await page
+      .getByRole("link", { name: "Manual entry", exact: true })
+      .waitFor();
+    assert.equal(
+      (await call("/rest/v1/financial_activity?business_id=eq." + shop)).length,
+      1,
+    );
     console.log(
-      "PASS: Chromium microphone, voice fixture, mandatory party selection, draft form, explicit confirmation and real isolated posting",
+      "PASS: Chromium microphone and cancel, unavailable fallback, voice fixture, mandatory party selection, draft form, explicit confirmation and real isolated posting",
     );
   } catch (error) {
     console.error(
