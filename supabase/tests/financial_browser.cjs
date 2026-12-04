@@ -140,13 +140,39 @@ const rpc = (name, body, expected = 200) =>
     const button = (name) => page.getByRole("button", { name, exact: true });
     const heading = (name) => page.getByRole("heading", { name, exact: true });
     const input = (name) => page.getByLabel(name, { exact: true });
-    const snap = (f) =>
-      screenshots &&
-      page.screenshot({
-        path: screenshots + "/" + f + ".png",
-        fullPage: true,
-        animations: "disabled",
-      });
+    async function snap(name) {
+      const original = page.viewportSize();
+      try {
+        for (const [device, width, height] of [
+          ["phone", 390, 844],
+          ["tablet", 768, 1024],
+          ["desktop", 1280, 900],
+        ]) {
+          await page.setViewportSize({ width, height });
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            `${name} overflows at ${width}px`,
+          );
+          if (screenshots) {
+            const directory = screenshots + "/" + device;
+            mkdirSync(directory, { recursive: true });
+            await page.screenshot({
+              path:
+                directory +
+                "/" +
+                name.replace(/-(mobile|desktop)$/, "") +
+                ".png",
+              fullPage: true,
+              animations: "disabled",
+            });
+          }
+        }
+      } finally {
+        await page.setViewportSize(original);
+      }
+    }
     async function signIn() {
       await page.goto(ui);
       await button("English").or(heading("Email login")).first().waitFor();
@@ -170,6 +196,32 @@ const rpc = (name, body, expected = 200) =>
         .waitFor();
     }
     await snap("01-quick-actions-mobile");
+    const activityEndpoint = /\/rest\/v1\/financial_activity\?/;
+    let releaseActivity;
+    const holdActivity = new Promise((resolve) => {
+      releaseActivity = resolve;
+    });
+    await page.route(activityEndpoint, async (route) => {
+      await holdActivity;
+      await route.continue();
+    });
+    await page.goto(ui + "/bills");
+    await page
+      .getByRole("status")
+      .getByText(/Loading/)
+      .waitFor();
+    await snap("29-loading-bills-mobile");
+    releaseActivity();
+    await page.getByText("No transactions match these filters.").waitFor();
+    await snap("30-empty-bills-mobile");
+    await page.unroute(activityEndpoint);
+    await page.route(activityEndpoint, (route) => route.abort());
+    await page.reload();
+    await page.getByText("Could not load records.").waitFor();
+    await snap("31-bills-error-mobile");
+    await page.unroute(activityEndpoint);
+    await button("Try again").click();
+    await page.getByText("No transactions match these filters.").waitFor();
     const entry = async (kind) => {
       stage = kind;
       await page.goto(ui + "/transactions/new/" + kind);
@@ -253,6 +305,7 @@ const rpc = (name, body, expected = 200) =>
     await input("Quantity").fill("999");
     await button("Review transaction").click();
     await page.getByText(/make stock negative/).waitFor();
+    await snap("32-insufficient-stock-mobile");
     await direct({
       kind: "purchase",
       business_date: "2026-01-25",

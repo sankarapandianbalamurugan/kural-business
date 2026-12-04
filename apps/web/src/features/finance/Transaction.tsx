@@ -122,7 +122,7 @@ function ReviewCard({
       {!!quote.stock.length && (
         <>
           <h2>{label("availableStock")}</h2>
-          <ul className="finance-allocations">
+          <ul className="finance-allocations finance-stock-review">
             {quote.stock.map((stock) => {
               const item =
                 options?.items.find((i) => i.id === stock.item_id) ??
@@ -131,9 +131,9 @@ function ReviewCard({
                 item && ("name" in item ? item.name : item.item_name);
               return (
                 <li key={stock.item_id}>
-                  <span>
+                  <strong>
                     {name} · {item?.unit}
-                  </span>
+                  </strong>
                   <div>
                     <div>
                       {label("transactionDateStock")}:{" "}

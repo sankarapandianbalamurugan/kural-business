@@ -523,6 +523,11 @@ main .catalog-pricing select {
   padding-block: var(--space-2);
   border-bottom: 1px solid var(--border);
 }
+.finance-stock-review > li {
+  display: grid;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+}
 .finance-bill-heading {
   display: flex;
   flex-wrap: wrap;
