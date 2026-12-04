@@ -146,7 +146,7 @@ export function OpeningStockImport({ service }: { service: CatalogService }) {
     });
   }
   return (
-    <section className="finance-page">
+    <section className="finance-page stock-import-page">
       <h1>{l("Import opening stock", "தொடக்க இருப்பை இறக்குமதி செய்க")}</h1>
       <RecordsState status={items.status} retry={items.reload} />
       <Card>

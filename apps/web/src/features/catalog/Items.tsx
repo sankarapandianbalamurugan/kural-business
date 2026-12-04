@@ -386,7 +386,7 @@ export function ItemsPage({
     return (
       <>
         <h1>{label("itemDetails")}</h1>
-        <Card>
+        <Card className="item-details">
           <h2>{item.name}</h2>
           <p>
             {label("unit")}: {item.unit}
@@ -449,7 +449,7 @@ export function ItemsPage({
     );
 
   return (
-    <section className="catalog-page">
+    <section className="catalog-page items-page">
       <h1>{t.items}</h1>
       <Search
         value={query}
@@ -466,7 +466,7 @@ export function ItemsPage({
                 {visible.map((row) => (
                   <li key={row.id}>
                     <button
-                      className="catalog-row"
+                      className="catalog-row item-row"
                       onClick={() => {
                         reset();
                         setSelected(row.id);
@@ -485,7 +485,7 @@ export function ItemsPage({
                             : label("stockPending")}
                         </small>
                       </span>
-                      <span>
+                      <span className="item-price">
                         {formatMoney(finalPrice(row, "sale"), locale)}
                       </span>
                       <span aria-hidden="true">›</span>

@@ -155,7 +155,7 @@ export function Inventory({
   const history = useRecords(loadHistory);
   const selected = items.rows.find((row) => row.id === item);
   return (
-    <section className="finance-page">
+    <section className="finance-page inventory-page">
       <h1>{label("inventory")}</h1>
       <RecordsState status={items.status} retry={items.reload} />
       {items.status === "ready" &&
