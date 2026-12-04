@@ -11,6 +11,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource/noto-sans-tamil/tamil-400.css";
 import "@fontsource/noto-sans-tamil/tamil-700.css";
 import "./styles/app.css";
+import "./styles/reference.css";
 
 const services = (() => {
   try {

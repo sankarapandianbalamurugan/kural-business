@@ -467,21 +467,39 @@ export function ItemsPage({
               {visible.map((row) => (
                 <li key={row.id}>
                   <Card>
-                    <button className="catalog-row item-row" onClick={() => {
-                      reset();
-                      setSelected(row.id);
-                    }}>
+                    <button
+                      className="catalog-row item-row"
+                      onClick={() => {
+                        reset();
+                        setSelected(row.id);
+                      }}
+                    >
                       <span className="reference-item-identity">
                         <strong>{row.name}</strong>
-                        <small>{row.unit} · {finance
-                          ? stock.status === "ready"
-                            ? (stock.rows.find((balance) => balance.item_id === row.id)?.quantity_thousandths ?? 0) / 1000
-                            : "—"
-                          : label("stockPending")}</small>
+                        <small>
+                          {row.unit} ·{" "}
+                          {finance
+                            ? stock.status === "ready"
+                              ? (stock.rows.find(
+                                  (balance) => balance.item_id === row.id,
+                                )?.quantity_thousandths ?? 0) / 1000
+                              : "—"
+                            : label("stockPending")}
+                        </small>
                       </span>
                       <span className="reference-item-prices">
-                        <span><small>{label("salePrice")}</small><strong>{formatMoney(finalPrice(row, "sale"), locale)}</strong></span>
-                        <span><small>{label("purchasePrice")}</small><strong>{formatMoney(finalPrice(row, "purchase"), locale)}</strong></span>
+                        <span>
+                          <small>{label("sale")}</small>
+                          <strong>
+                            {formatMoney(finalPrice(row, "sale"), locale)}
+                          </strong>
+                        </span>
+                        <span>
+                          <small>{label("purchase")}</small>
+                          <strong>
+                            {formatMoney(finalPrice(row, "purchase"), locale)}
+                          </strong>
+                        </span>
                       </span>
                     </button>
                   </Card>

@@ -39,7 +39,7 @@ export function VoiceSettingsPage({ service }: { service: VoiceService }) {
     }
   }
   return (
-    <section className="finance-page">
+    <section className="finance-page reference-preferences">
       <h1>{label("settings")}</h1>
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{label(notice)}</p>}

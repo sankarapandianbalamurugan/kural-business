@@ -33,7 +33,11 @@ export function WorkspaceShell({
   return (
     <>
       <header
-        className={pathname === "/" ? "site-header home-header" : "site-header"}
+        className={
+          pathname === "/"
+            ? "site-header home-header"
+            : "site-header reference-header"
+        }
       >
         <Link className="active-shop" to="/businesses">
           <strong>{activeBusiness?.name}</strong>
@@ -43,7 +47,7 @@ export function WorkspaceShell({
           {t.switchLanguage}
         </Button>
       </header>
-      <main>
+      <main className={pathname === "/" ? undefined : "reference-workspace"}>
         <Outlet />
       </main>
       {(!finance || (financialActions && canPost)) && (
@@ -75,7 +79,13 @@ export function WorkspaceShell({
           onClose={() => setActionsOpen(false)}
         >
           {financialActions && canPost ? (
-            <div className="finance-quick">
+            <div
+              className={
+                pathname === "/"
+                  ? "finance-quick"
+                  : "finance-quick reference-quick"
+              }
+            >
               {voice && (
                 <Link
                   className="button primary quick-voice"
@@ -108,6 +118,26 @@ export function WorkspaceShell({
   );
 }
 
+function MenuLink({
+  to,
+  icon,
+  children,
+}: {
+  to: string;
+  icon: Parameters<typeof Icon>[0]["name"];
+  children: string;
+}) {
+  return (
+    <Link className="reference-menu-row" to={to}>
+      <span className="reference-menu-icon">
+        <Icon name={icon} />
+      </span>
+      <strong>{children}</strong>
+      <Icon name="chevron" />
+    </Link>
+  );
+}
+
 export function WorkspacePage({
   section,
   finance,
@@ -122,47 +152,91 @@ export function WorkspacePage({
   const { t, locale } = useLocale();
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
+  const { activeBusiness } = useBusiness();
   if (section.key === "more") {
     return (
-      <>
+      <section className="reference-more">
         <h1>{t.more}</h1>
+        {settings && (
+          <Link className="reference-shop-card" to="/settings/shop">
+            <span className="catalog-avatar" aria-hidden="true">
+              {Array.from(activeBusiness?.name ?? "")[0]?.toUpperCase()}
+            </span>
+            <span>
+              <strong>{activeBusiness?.name}</strong>
+              <small>
+                {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
+              </small>
+            </span>
+            <Icon name="chevron" />
+          </Link>
+        )}
         {(settings || voice) && (
-          <Card className="workspace-menu">
+          <>
             <h2>{locale === "ta" ? "அமைப்புகள்" : "Settings"}</h2>
-            {settings && (
-              <>
-                <Link to="/settings/shop">
-                  {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
-                </Link>
-                <Link to="/account">
-                  {locale === "ta" ? "கணக்கு" : "Account"}
-                </Link>
-                <Link to="/help">{locale === "ta" ? "உதவி" : "Help"}</Link>
-              </>
-            )}
-            {voice && (
-              <Link to="/voice/settings">{voiceLabel("settings")}</Link>
-            )}
-          </Card>
+            <Card className="reference-menu">
+              {voice && (
+                <MenuLink to="/voice" icon="mic">
+                  {voiceLabel("entry")}
+                </MenuLink>
+              )}
+              {voice && (
+                <MenuLink to="/voice/settings" icon="mic">
+                  {voiceLabel("settings")}
+                </MenuLink>
+              )}
+              {settings && (
+                <>
+                  <MenuLink to="/account" icon="parties">
+                    {locale === "ta" ? "கணக்கு" : "Account"}
+                  </MenuLink>
+                  <MenuLink to="/help" icon="more">
+                    {locale === "ta" ? "உதவி" : "Help"}
+                  </MenuLink>
+                </>
+              )}
+            </Card>
+          </>
         )}
         {finance && (
           <>
-            <Card className="workspace-menu">
-              <Link to="/finance/reports">{label("reports")}</Link>
+            <h2>{label("reports")}</h2>
+            <Card className="reference-menu">
+              <MenuLink to="/finance/reports" icon="bills">
+                {label("reports")}
+              </MenuLink>
             </Card>
             <FinanceLinks />
           </>
         )}
-        <Card className="workspace-menu">
-          <h2>
-            {locale === "ta" ? "வியாபாரம் மற்றும் மொழி" : "Business and language"}
-          </h2>
-          <Link to="/businesses">{t.selectBusiness}</Link>
-          <Link to="/onboarding">{t.createBusiness}</Link>
-          <Link to="/language">{t.language}</Link>
-          <Link to="/logout">{t.logout}</Link>
+        <h2>
+          {locale === "ta" ? "வியாபாரம் மற்றும் மொழி" : "Business and language"}
+        </h2>
+        <Card className="reference-menu">
+          <MenuLink to="/businesses" icon="home">
+            {t.selectBusiness}
+          </MenuLink>
+          <MenuLink to="/onboarding" icon="plus">
+            {t.createBusiness}
+          </MenuLink>
+          <MenuLink to="/language" icon="more">
+            {t.language}
+          </MenuLink>
+          {settings && (
+            <MenuLink to="/terms" icon="bills">
+              {locale === "ta" ? "விதிமுறைகள்" : "Terms & Conditions"}
+            </MenuLink>
+          )}
+          {settings && (
+            <MenuLink to="/privacy" icon="bills">
+              {locale === "ta" ? "தனியுரிமை" : "Privacy Policy"}
+            </MenuLink>
+          )}
+          <MenuLink to="/logout" icon="outgoing">
+            {t.logout}
+          </MenuLink>
         </Card>
-      </>
+      </section>
     );
   }
   return (
