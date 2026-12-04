@@ -14,7 +14,10 @@ const icons: Record<
   | "outgoing"
   | "cart"
   | "wallet"
-  | "share",
+  | "share"
+  | "back"
+  | "export"
+  | "trash",
   ReactNode
 > = {
   home: <path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7" />,
@@ -47,6 +50,9 @@ const icons: Record<
       <path d="m8 11 8-5m-8 7 8 5" />
     </>
   ),
+  back: <path d="m12 5-7 7 7 7M5 12h14" />,
+  export: <path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5" />,
+  trash: <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />,
   plus: <path d="M12 5v14M5 12h14" />,
   chevron: <path d="m9 18 6-6-6-6" />,
   mic: (
