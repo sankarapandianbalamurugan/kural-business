@@ -16,7 +16,9 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`card card--${tone}${className ? ` ${className}` : ""}`}>
+    <section
+      className={`card card--${tone}${className ? ` ${className}` : ""}`}
+    >
       {children}
     </section>
   );
@@ -55,17 +57,21 @@ export function Dialog({
   children,
   onClose,
   sheet = false,
+  dismissible = true,
 }: {
   title: string;
   closeLabel: string;
   children: ReactNode;
   onClose(): void;
   sheet?: boolean;
+  dismissible?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
-    if (element && !element.open) element.showModal();
+    if (!element || element.open) return;
+    if (typeof element.showModal === "function") element.showModal();
+    else element.setAttribute("open", "");
   }, []);
   return (
     <dialog
@@ -73,10 +79,21 @@ export function Dialog({
       aria-label={title}
       className={sheet ? "sheet" : undefined}
       onClose={onClose}
+      onCancel={(event) => {
+        if (!dismissible) event.preventDefault();
+      }}
     >
       <div className="dialog-header">
         <h2>{title}</h2>
-        <Button aria-label={closeLabel} onClick={() => dialog.current?.close()}>
+        <Button
+          aria-label={closeLabel}
+          disabled={!dismissible}
+          onClick={() =>
+            typeof dialog.current?.close === "function"
+              ? dialog.current.close()
+              : onClose()
+          }
+        >
           ×
         </Button>
       </div>

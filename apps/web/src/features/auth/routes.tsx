@@ -7,7 +7,7 @@ import {
   useNavigate,
   useOutletContext,
 } from "react-router-dom";
-import { Button, Field } from "../../components/ui";
+import { Button, Dialog, Field } from "../../components/ui";
 import { useLocale, type Locale } from "../../i18n/locale";
 import type { en } from "../../i18n/en";
 import { useBusiness } from "../businesses/context";
@@ -291,11 +291,21 @@ export function OtpVerification() {
 }
 
 export function LogoutRoute() {
-  const { t } = useLocale();
+  const navigate = useNavigate();
+  return (
+    <LogoutDialog onDismiss={() => navigate("/more", { replace: true })} />
+  );
+}
+
+export function LogoutDialog({ onDismiss }: { onDismiss: () => void }) {
+  const { t, locale } = useLocale();
   const { service } = useSession();
   const { forget } = useBusiness();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<keyof typeof en | null>(null);
+  const dismiss = () => {
+    if (!pending) onDismiss();
+  };
   const busy = useRef(false);
   async function logout() {
     if (!service || busy.current) return;
@@ -313,19 +323,30 @@ export function LogoutRoute() {
     }
   }
   return (
-    <AccessScreen title={t.logout}>
-      <p>{t.logoutDescription}</p>
+    <Dialog
+      title={locale === "ta" ? "வெளியேறவா?" : "Log out?"}
+      closeLabel={t.back}
+      onClose={dismiss}
+      dismissible={!pending}
+    >
+      <p>
+        {locale === "ta"
+          ? "உங்கள் கணக்கிலிருந்து வெளியேற விரும்புகிறீர்களா?"
+          : "Are you sure you want to log out of your account?"}
+      </p>
       {error && <p role="alert">{t[error]}</p>}
       <Button
         primary
-        className="access-submit"
+        className="access-submit destructive"
         disabled={pending}
         onClick={() => void logout()}
       >
         {pending ? t.working : t.logout}
       </Button>
-      <Link to="/">{t.back}</Link>
-    </AccessScreen>
+      <Button disabled={pending} onClick={dismiss}>
+        {locale === "ta" ? "ரத்து செய்க" : "Cancel"}
+      </Button>
+    </Dialog>
   );
 }
 

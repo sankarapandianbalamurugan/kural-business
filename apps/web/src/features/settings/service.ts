@@ -95,6 +95,17 @@ export function settingsService(client: SupabaseClient) {
         owned: memberships.count ?? 0,
       };
     },
+    async setLanguage(language: "en" | "ta") {
+      const { data, error } = await client.auth.getUser();
+      if (error || !data.user) throw error ?? new Error("Session missing");
+      const result = await client
+        .from("profiles")
+        .update({ preferred_language: language })
+        .eq("id", data.user.id)
+        .select("id")
+        .single();
+      if (result.error) throw result.error;
+    },
     async saveAccount(name: string, language: string) {
       const { error } = await client.rpc("save_account_profile", {
         p_name: name,

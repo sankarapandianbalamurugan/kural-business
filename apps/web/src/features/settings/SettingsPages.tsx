@@ -44,7 +44,21 @@ async function sanitizedLogo(file: File) {
   }
 }
 export function ShopSettingsPage({ service }: { service: SettingsService }) {
-  const { l, t } = useText();
+  const { l, t, locale, changeLocale } = useText();
+  const [languageError, setLanguageError] = useState(false);
+  const [languageBusy, setLanguageBusy] = useState(false);
+  async function setLanguage(value: "en" | "ta") {
+    setLanguageBusy(true);
+    setLanguageError(false);
+    try {
+      await service.setLanguage(value);
+      changeLocale(value);
+    } catch {
+      setLanguageError(true);
+    } finally {
+      setLanguageBusy(false);
+    }
+  }
   const { activeBusiness, refresh } = useBusiness();
   const shop = activeBusiness?.id ?? "";
   const owner = activeBusiness?.role === "owner";
@@ -116,6 +130,26 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
   return (
     <section className="finance-page settings-page">
       <h1>{l("Shop settings", "கடை அமைப்புகள்")}</h1>
+      <Card>
+        <label className="field">
+          {l("Language", "மொழி")}
+          <select
+            disabled={languageBusy}
+            value={locale}
+            onChange={(event) =>
+              void setLanguage(event.target.value === "ta" ? "ta" : "en")
+            }
+          >
+            <option value="en">English</option>
+            <option value="ta">தமிழ்</option>
+          </select>
+        </label>
+        {languageError && (
+          <p role="alert">
+            {l("Could not save language", "மொழியைச் சேமிக்க முடியவில்லை")}
+          </p>
+        )}
+      </Card>
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{notice}</p>}
       {data && (
