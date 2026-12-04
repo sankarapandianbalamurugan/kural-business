@@ -1,7 +1,20 @@
 import type { ReactNode } from "react";
 
 const icons: Record<
-  "home" | "parties" | "bills" | "items" | "more" | "sale" | "plus" | "chevron" | "mic",
+  | "home"
+  | "parties"
+  | "bills"
+  | "items"
+  | "more"
+  | "sale"
+  | "plus"
+  | "chevron"
+  | "mic"
+  | "incoming"
+  | "outgoing"
+  | "cart"
+  | "wallet"
+  | "share",
   ReactNode
 > = {
   home: <path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7" />,
@@ -20,9 +33,25 @@ const icons: Record<
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  incoming: <path d="m19 5-14 14m0-9v9h9" />,
+  outgoing: <path d="M5 19 19 5m-9 0h9v9" />,
+  cart: <path d="M2 4h3l3 12h11l3-8H6m3 12h.1m9 0h.1" />,
+  wallet: (
+    <path d="M20 8H5a2 2 0 0 1 0-4h12m3 4v12H5a2 2 0 0 1-2-2V6m17 5h-6v5h6m-4-2.5h.1" />
+  ),
+  share: (
+    <>
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="5" r="2.5" />
+      <circle cx="18" cy="19" r="2.5" />
+      <path d="m8 11 8-5m-8 7 8 5" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   chevron: <path d="m9 18 6-6-6-6" />,
-  mic: <path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />,
+  mic: (
+    <path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />
+  ),
   sale: <path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h5" />,
 };
 

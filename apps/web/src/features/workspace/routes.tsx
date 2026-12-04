@@ -32,7 +32,9 @@ export function WorkspaceShell({
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   return (
     <>
-      <header className="site-header">
+      <header
+        className={pathname === "/" ? "site-header home-header" : "site-header"}
+      >
         <Link className="active-shop" to="/businesses">
           <strong>{activeBusiness?.name}</strong>
           <Icon name="chevron" />

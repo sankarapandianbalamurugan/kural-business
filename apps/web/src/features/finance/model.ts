@@ -38,6 +38,7 @@ export type Activity = {
   party_name: string | null;
   total_paise: number;
   paid_paise: number;
+  original_paid_paise?: number;
   outstanding_paise: number | null;
   status: BillStatus;
   note: string | null;

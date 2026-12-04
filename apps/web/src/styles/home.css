@@ -1,0 +1,270 @@
+/* Home.pdf, approved right column. Scoped to the reference route. */
+.home-header,
+main:has(.home-dashboard) {
+  --home-width: 540px;
+  --home-gutter: 17px;
+  max-width: var(--home-width);
+  padding-inline: var(--home-gutter);
+}
+.home-header {
+  padding-block: max(11px, env(safe-area-inset-top)) 5px;
+}
+.home-header .active-shop strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+.home-header .active-shop .icon {
+  width: 15px;
+  transform: rotate(90deg);
+}
+.home-header > .button {
+  min-height: 42px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.home-dashboard {
+  --home-sales-surface: #c1eb8f;
+  --home-icon-surface: #ebf0e7;
+  --home-warm-surface: #f1e8d4;
+  --home-warm-ink: #745722;
+  --home-radius: 21px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.home-dashboard h1,
+.home-dashboard h2 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: 0;
+  margin: 16px 0 9px;
+}
+.home-demo {
+  color: var(--muted);
+  font-size: 10px;
+  margin-block: 7px 16px;
+}
+.home-period {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+}
+.home-period .button {
+  min-height: 42px;
+  padding: 4px;
+  border: 0;
+  font-size: 11px;
+}
+.home-period .button[aria-pressed="true"] {
+  background: var(--nav);
+  color: var(--surface);
+}
+.home-dashboard .card,
+.home-balance {
+  border-radius: var(--home-radius);
+  margin-block: 9px;
+}
+.home-dashboard .home-sales {
+  background: var(--home-sales-surface);
+  border: 0;
+  padding: 16px;
+}
+.home-sales p {
+  color: #415235;
+  font-size: 11px;
+  margin: 4px 0;
+}
+.home-sales-total {
+  display: block;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.home-sales-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid #263c2a24;
+  margin: 9px 0 7px;
+  padding-top: 10px;
+  color: #415235;
+  font-size: 11px;
+}
+.home-sales-split > div + div {
+  border-left: 1px solid #263c2a24;
+  padding-left: 11px;
+}
+.home-sales-split dd {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.home-balances,
+.home-activity-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.home-dashboard .home-balance {
+  background: var(--surface);
+  display: grid;
+  margin: 0;
+  gap: 4px;
+  padding: 12px;
+  font-size: 11px;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+.home-balance strong {
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.home-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: var(--home-icon-surface);
+}
+.home-icon .icon {
+  width: 17px;
+  height: 17px;
+}
+.home-balance:first-child .home-icon {
+  background: var(--sage);
+}
+.home-balance:last-child .home-icon,
+.home-kind {
+  background: var(--home-warm-surface);
+  color: var(--home-warm-ink);
+}
+.home-dashboard .home-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 13px 5px;
+  gap: 3px;
+}
+.home-actions a:not(.button) {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  gap: 7px;
+  font-size: 10px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.home-actions a:first-child .home-icon {
+  background: var(--home-sales-surface);
+}
+.home-recent-heading,
+.home-activity-top,
+.home-activity-controls,
+.home-activity-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.home-recent-heading,
+.home-activity-top {
+  justify-content: space-between;
+}
+.home-recent-heading a {
+  color: var(--success);
+  font-size: 11px;
+  flex: none;
+}
+.home-activity-top {
+  align-items: flex-start;
+}
+.home-activity-meta {
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+.home-activity-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+.home-dashboard .home-activity-title,
+.home-dashboard .home-recent-heading a {
+  text-decoration: none;
+}
+.home-kind {
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.home-activity-controls {
+  gap: 0;
+}
+.home-activity-controls .button {
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+  border-color: transparent;
+}
+.home-activity-controls .icon {
+  width: 17px;
+}
+.home-activity-date {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.home-activity-amounts {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.home-activity-amounts.home-trade {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.home-activity-amounts dt {
+  color: var(--muted);
+  font-size: 10px;
+}
+.home-activity-amounts dd,
+.home-sales-split dd {
+  margin: 2px 0 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.home-trade > div:last-child dd {
+  color: var(--home-warm-ink);
+}
+.home-reports {
+  margin-top: 14px;
+}
+.home-reports summary {
+  cursor: pointer;
+  color: var(--success);
+  padding-block: 10px;
+}
+main:has(.home-dashboard) ~ .floating-action {
+  background: var(--lime-active);
+}
+
+/* Reserve a separate area for the dock and action, as in the approved frame. */
+#root:has(.home-dashboard) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.home-header,
+main:has(.home-dashboard) {
+  width: 100%;
+}
+main:has(.home-dashboard) {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+  padding-bottom: var(--space-4);
+  margin-bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
+}
