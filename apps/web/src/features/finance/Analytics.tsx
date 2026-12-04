@@ -82,50 +82,64 @@ export function AnalyticsPage({
     <section className="finance-page">
       <h1>{report ? label("reports") : t.home}</h1>
       <RecordsState status={records.status} retry={records.reload} />
-      <Card>
-        {data && !report && (
-          <>
-            <Summary
-              rows={[
-                [
-                  `${label("salesTotal")} · ${label("today")}`,
-                  <Money value={data.periods.today?.sales ?? "0"} />,
-                ],
-                [
-                  `${label("salesTotal")} · ${label("week")}`,
-                  <Money value={data.periods.week?.sales ?? "0"} />,
-                ],
-                [
-                  `${label("salesTotal")} · ${label("month")}`,
-                  <Money value={data.periods.month?.sales ?? "0"} />,
-                ],
-                [label("receivable"), <Money value={data.receivable} />],
-                [label("payable"), <Money value={data.payable} />],
-              ]}
-            />
-            <Link to="/finance/reports">{label("reports")}</Link>
-            <p>
-              <Link to="/finance/report-details?report=alerts">
-                {label("stockAlerts")}
-                {alerts.status === "ready" ? ` (${alerts.rows[0]})` : ""}
-              </Link>
+      {!report && data && (
+        <>
+          <Card tone="primary" className="dashboard-sales">
+            <h2>{label("salesTotal")}</h2>
+            <p className="dashboard-amount">
+              {totals ? <Money value={totals.sales} /> : "—"}
             </p>
-          </>
+            <div
+              className="dashboard-period"
+              role="group"
+              aria-label={label("period")}
+            >
+              {(["today", "week", "month", "custom"] as const).map((value) => (
+                <Button
+                  key={value}
+                  aria-pressed={period === value}
+                  onClick={() => setPeriod(value)}
+                >
+                  {label(value)}
+                </Button>
+              ))}
+            </div>
+          </Card>
+          <div className="dashboard-balances">
+            <Card tone="sage">
+              <Link to="/finance/ledger">{label("receivable")}</Link>
+              <p>
+                <Money value={data.receivable} />
+              </p>
+            </Card>
+            <Card>
+              <Link to="/finance/ledger?side=supplier">{label("payable")}</Link>
+              <p>
+                <Money value={data.payable} />
+              </p>
+            </Card>
+          </div>
+        </>
+      )}
+      <Card className="analytics-period">
+        {report && (
+          <label className="field">
+            {label("period")}
+            <select
+              aria-label={label("period")}
+              value={period}
+              onChange={(event) =>
+                setPeriod(event.target.value as typeof period)
+              }
+            >
+              {(["today", "week", "month", "custom"] as const).map((value) => (
+                <option key={value} value={value}>
+                  {label(value)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        <label className="field">
-          {label("period")}
-          <select
-            aria-label={label("period")}
-            value={period}
-            onChange={(event) => setPeriod(event.target.value as typeof period)}
-          >
-            {(["today", "week", "month", "custom"] as const).map((value) => (
-              <option key={value} value={value}>
-                {label(value)}
-              </option>
-            ))}
-          </select>
-        </label>
         {period === "custom" && (
           <div className="finance-grid">
             <Field
@@ -173,7 +187,15 @@ export function AnalyticsPage({
       )}
       {!report && (
         <>
-          <FinanceLinks />
+          <div className="access-links dashboard-links">
+            <Link className="button" to="/finance/reports">
+              {label("reports")}
+            </Link>
+            <Link className="button" to="/finance/report-details?report=alerts">
+              {label("stockAlerts")}
+              {alerts.status === "ready" ? ` (${alerts.rows[0]})` : ""}
+            </Link>
+          </div>
           {data && (
             <Card>
               <h2>{label("recent")}</h2>
@@ -196,6 +218,7 @@ export function AnalyticsPage({
           )}
         </>
       )}
+      {!report && <FinanceLinks />}
     </section>
   );
 }

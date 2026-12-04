@@ -618,3 +618,48 @@ main:has(.catalog-page) ~ .floating-action[aria-expanded] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.dashboard-sales h2,
+.dashboard-amount {
+  margin-block: 0 var(--space-2);
+}
+.dashboard-amount {
+  font-size: var(--font-amount);
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-period,
+.dashboard-balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.dashboard-period .button[aria-pressed="true"] {
+  background: var(--nav);
+  color: var(--surface);
+  border-color: transparent;
+}
+.dashboard-balances > .card {
+  margin: 0 0 var(--space-2);
+}
+.dashboard-balances p {
+  margin-bottom: 0;
+  font-size: clamp(1.125rem, 5vw, 1.625rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-links {
+  margin-block: var(--space-3);
+}
+.dashboard-links .button {
+  flex: 1;
+}
+.analytics-period:empty {
+  display: none;
+}
+@media (min-width: 540px) {
+  .dashboard-period {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
