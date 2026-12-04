@@ -207,7 +207,9 @@ export function AnalyticsPage({
                         KB-{row.posting_number} · {label(row.kind)} ·{" "}
                         {row.business_date}
                       </Link>
-                      <Money value={row.total} />
+                      <span className="dashboard-activity-amount">
+                        <Money value={row.total} />
+                      </span>
                     </li>
                   ))}
                 </ul>

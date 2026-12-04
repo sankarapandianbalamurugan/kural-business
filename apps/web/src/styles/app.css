@@ -890,3 +890,19 @@ html:has(.dock) {
     padding: var(--space-3);
   }
 }
+
+.dashboard-activity-amount {
+  flex: none;
+  max-width: 45%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+@media (min-height: 620px) {
+  .transaction-submit {
+    position: sticky;
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+}

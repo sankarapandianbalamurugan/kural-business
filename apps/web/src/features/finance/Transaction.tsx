@@ -519,9 +519,11 @@ function Editor({
                   {label(notice)}
                 </p>
               )}
-              <Button primary type="submit" className="access-submit">
-                {pending ? t.working : label("review")}
-              </Button>
+              <div className="transaction-submit">
+                <Button primary type="submit" className="access-submit">
+                  {pending ? t.working : label("review")}
+                </Button>
+              </div>
             </fieldset>
           </form>
         </Card>
