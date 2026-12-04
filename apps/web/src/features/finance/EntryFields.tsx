@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useCallback } from "react";
 import { Button, Field } from "../../components/ui";
-import { matches, type Item, type Party } from "../catalog/model";
-import { Search } from "../catalog/shared";
+import { type Item, type Party } from "../catalog/model";
+import type { CatalogService } from "../catalog/service";
+import { SearchChoice } from "./SearchChoice";
+import { Icon } from "../../components/Icon";
 import { useFinanceCopy } from "./copy";
 import {
   blankLine,
@@ -31,7 +33,8 @@ export type Options = {
 
 function LineFields({
   line,
-  index,
+  catalog,
+  shop,
   items,
   stock,
   side,
@@ -39,7 +42,8 @@ function LineFields({
   remove,
 }: {
   line: EntryLine;
-  index: number;
+  catalog: CatalogService;
+  shop: string;
   items: Item[];
   stock: Stock[];
   side: "sale" | "purchase";
@@ -47,6 +51,13 @@ function LineFields({
   remove?: () => void;
 }) {
   const { label } = useFinanceCopy();
+  const find = useCallback(
+    async (term: string, signal: AbortSignal) => {
+      const rows = await catalog.searchItems?.(shop, term, signal);
+      return (rows ?? []).map(itemChoice);
+    },
+    [catalog, shop],
+  );
   const item = items.find((row) => row.id === line.item);
   const quantity =
     stock.find((row) => row.item_id === line.item)?.quantity_thousandths ?? 0;
@@ -60,25 +71,13 @@ function LineFields({
   }
   return (
     <fieldset className="finance-line">
-      <legend>
-        {label("itemLine")} {index + 1}
-      </legend>
-      <label className="field">
-        {label("item")}
-        <select
-          aria-label={label("item")}
-          required
-          value={line.item}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">{label("choose")}</option>
-          {items.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.name} · {row.unit}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SearchChoice
+        label={label("item")}
+        selected={item && itemChoice(item)}
+        choices={items.map(itemChoice)}
+        search={catalog.searchItems ? find : undefined}
+        onSelect={(choice) => select(choice?.id ?? "")}
+      />
       {item && (
         <p className="catalog-subtle">
           {label("availableStock")} ({label("today")}): {quantity / 1000}{" "}
@@ -135,24 +134,44 @@ function LineFields({
           onChange={(e) => change({ ...line, discount: e.target.value })}
         />
       </div>
-      {remove && <Button onClick={remove}>{label("removeLine")}</Button>}
+      {remove && (
+        <Button
+          aria-label={label("removeLine")}
+          title={label("removeLine")}
+          onClick={remove}
+        >
+          <Icon name="trash" />
+        </Button>
+      )}
     </fieldset>
   );
 }
 
+function itemChoice(item: Item) {
+  return { id: item.id, text: `${item.name} · ${item.unit}` };
+}
+function partyChoice(party: Party) {
+  return {
+    id: party.id,
+    text: party.phone ? `${party.name} · ${party.phone}` : party.name,
+  };
+}
 export function EntryFields({
   kind,
   draft,
   options,
+  catalog,
+  shop,
   change,
 }: {
   kind: EntryKind;
   draft: Draft;
   options: Options;
+  catalog: CatalogService;
+  shop: string;
   change(value: Draft): void;
 }) {
-  const { label, t } = useFinanceCopy();
-  const [search, setSearch] = useState("");
+  const { label } = useFinanceCopy();
   const sale = kind === "sale";
   const trade = sale || kind === "purchase";
   const opening = kind === "opening-customer" || kind === "opening-supplier";
@@ -165,10 +184,19 @@ export function EntryFields({
         ? null
         : "supplier";
   const parties = options.parties.filter(
-    (row) =>
-      !row.archived &&
-      (!partyKind || row.kind === partyKind) &&
-      (row.id === draft.party || matches(row, search)),
+    (row) => !row.archived && (!partyKind || row.kind === partyKind),
+  );
+  const chosenParty = parties.find((row) => row.id === draft.party);
+  const findParty = useCallback(
+    async (term: string, signal: AbortSignal) => {
+      const rows = await catalog.searchParties?.(shop, term, signal);
+      return (rows ?? [])
+        .filter(
+          (row) => !row.archived && (!partyKind || row.kind === partyKind),
+        )
+        .map(partyChoice);
+    },
+    [catalog, shop, partyKind],
   );
   const balance = options.balances.find((row) => row.party_id === draft.party);
   const bills = options.bills.filter(
@@ -310,31 +338,15 @@ export function EntryFields({
   }
   return (
     <>
-      <Search
-        value={search}
-        change={setSearch}
-        label={label("searchParty")}
-        clear={t.close}
+      <SearchChoice
+        label={label(partyKind ?? "party")}
+        selected={chosenParty && partyChoice(chosenParty)}
+        choices={parties.map(partyChoice)}
+        search={catalog.searchParties ? findParty : undefined}
+        onSelect={(choice) =>
+          patch({ party: choice?.id ?? "", allocations: {}, source: "" })
+        }
       />
-      <label className="field">
-        {label(partyKind ?? "party")}
-        <select
-          aria-label={label(partyKind ?? "party")}
-          required={!sale}
-          value={draft.party}
-          onChange={(e) =>
-            patch({ party: e.target.value, allocations: {}, source: "" })
-          }
-        >
-          <option value="">{label(sale ? "walkIn" : "choose")}</option>
-          {parties.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.name}
-              {row.phone ? ` · ${row.phone}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
       {draft.party && (
         <Summary
           rows={[
@@ -370,7 +382,8 @@ export function EntryFields({
             <LineFields
               key={index}
               line={line}
-              index={index}
+              catalog={catalog}
+              shop={shop}
               items={options.items}
               stock={options.stock}
               side={sale ? "sale" : "purchase"}
@@ -387,7 +400,7 @@ export function EntryFields({
                       patch({
                         lines: draft.lines.filter((_, pos) => pos !== index),
                       })
-                  : undefined
+                  : () => patch({ lines: [{ ...blankLine }] })
               }
             />
           ))}

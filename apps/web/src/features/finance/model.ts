@@ -84,6 +84,10 @@ export type LineSummary = {
   discount_paise: string | number;
   tax_paise: string | number;
   total_paise: string | number;
+  tax_mode?: "inclusive" | "exclusive";
+  tax_bps?: number;
+  discount_mode?: "fixed" | "percent";
+  discount_value?: number | string;
 };
 export type Quote = {
   confirmation: string;

@@ -21,6 +21,7 @@ import { useFinanceCopy } from "./copy";
 import { EntryFields, type Options } from "./EntryFields";
 import {
   draftFromWire,
+  blankLine,
   entryKinds,
   newDraft,
   wireDraft,
@@ -71,6 +72,11 @@ function ReviewCard({
         <strong>{quote.party_name ?? label("noParty")}</strong> ·{" "}
         {quote.business_date}
       </p>
+      {typeof payload.payment_method === "string" && (
+        <p>
+          {label("method")}: {payload.payment_method.toUpperCase()}
+        </p>
+      )}
       {payload.kind === "reversal" && (
         <>
           {options?.originalReference && (
@@ -186,7 +192,7 @@ function Editor({
   service: FinanceService;
   catalog: CatalogService;
 }) {
-  const { label, t } = useFinanceCopy();
+  const { label, t, locale } = useFinanceCopy();
   const navigate = useNavigate();
   const { label: voiceLabel } = useVoiceCopy();
   const [acceptedTotal, setAcceptedTotal] = useState<string | null>(null);
@@ -478,7 +484,11 @@ function Editor({
               </Button>
             ) : (
               <Button primary disabled={pending} onClick={send}>
-                {pending ? t.working : label("confirm")}
+                {pending
+                  ? t.working
+                  : locale === "ta"
+                    ? "உறுதிசெய்து சேமி"
+                    : "Confirm & Save"}
               </Button>
             )}
             <Button
@@ -512,6 +522,8 @@ function Editor({
                 kind={kind}
                 draft={draft}
                 options={rows}
+                catalog={catalog}
+                shop={business}
                 change={setDraft}
               />
               {notice && (
@@ -521,7 +533,13 @@ function Editor({
               )}
               <div className="transaction-submit">
                 <Button primary type="submit" className="access-submit">
-                  {pending ? t.working : label("review")}
+                  {pending
+                    ? t.working
+                    : locale === "en" && kind === "sale"
+                      ? "Review Sale"
+                      : locale === "en" && kind === "purchase"
+                        ? "Review Purchase"
+                        : label("review")}
                 </Button>
               </div>
             </fieldset>
@@ -556,6 +574,60 @@ export function TransactionPage({
 
   const [params] = useSearchParams();
   const original = params.get("original") ?? "";
+  const duplicate = params.get("duplicate");
+  const duplicateShop = activeBusiness?.id ?? "";
+  const copy = useRecords(
+    useCallback(
+      async (signal: AbortSignal) => {
+        if (!duplicate || !duplicateShop) return [];
+        const detail = await service.detail(duplicateShop, duplicate, signal);
+        const row = detail.transaction;
+        if (
+          row.kind !== kind ||
+          !["sale", "purchase", "expense", "collection", "payment"].includes(
+            kind,
+          )
+        )
+          throw Error("Unsupported transaction copy");
+        return [
+          {
+            ...newDraft(),
+            party: row.party_id ?? "",
+            note: row.note ?? "",
+            method: row.payment_method ?? "cash",
+            amount: String(row.total_paise / 100),
+            paid: String((row.original_paid_paise ?? 0) / 100),
+            category: row.expense_category ?? "other",
+            mode: detail.lines.length
+              ? ("lines" as const)
+              : ("amount" as const),
+            lines: detail.lines.length
+              ? detail.lines.map((line) => {
+                  if (
+                    !line.tax_mode ||
+                    !line.discount_mode ||
+                    line.tax_bps == null ||
+                    line.discount_value == null
+                  )
+                    throw Error("Original item preferences unavailable");
+                  return {
+                    item: line.item_id,
+                    quantity: String(Number(line.quantity_thousandths) / 1000),
+                    price: String(Number(line.unit_paise) / 100),
+                    taxMode: line.tax_mode,
+                    taxRate: String(line.tax_bps / 100),
+                    discountMode: line.discount_mode,
+                    discount: String(Number(line.discount_value) / 100),
+                  };
+                })
+              : [{ ...blankLine }],
+          },
+        ];
+      },
+      [duplicate, duplicateShop, kind, service],
+    ),
+  );
+  const preselected = params.get("party") ?? "";
   if (
     !entryKinds.includes(kind) ||
     (kind === "reversal" && !/^[0-9a-f-]{36}$/i.test(original))
@@ -570,6 +642,8 @@ export function TransactionPage({
         <BillsLink />
       </Card>
     );
+  if (duplicate && copy.status !== "ready")
+    return <RecordsState status={copy.status} retry={copy.reload} />;
   return (
     <Editor
       key={`${state.userId}:${activeBusiness.id}:${kind}:${original}:${location.key}`}
@@ -583,7 +657,9 @@ export function TransactionPage({
       initialDraft={
         voice && voiceTarget(voice.draft) === location.pathname
           ? financeVoiceDraft(voice)
-          : stockImport
+          : (stockImport ??
+            copy.rows[0] ??
+            (preselected ? { ...newDraft(), party: preselected } : undefined))
       }
       business={activeBusiness.id}
       original={original}

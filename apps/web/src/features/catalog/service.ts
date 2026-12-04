@@ -2,6 +2,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Item, ItemInput, Party, PartyInput } from "./model";
 
 export interface CatalogService {
+  searchParties?(
+    businessId: string,
+    term: string,
+    signal: AbortSignal,
+  ): Promise<Party[]>;
+  searchItems?(
+    businessId: string,
+    term: string,
+    signal: AbortSignal,
+  ): Promise<Item[]>;
   listParties(businessId: string, signal: AbortSignal): Promise<Party[]>;
   listItems(businessId: string, signal: AbortSignal): Promise<Item[]>;
   createParty(businessId: string, input: PartyInput): Promise<void>;
@@ -44,7 +54,32 @@ export function createCatalogService(client: SupabaseClient): CatalogService {
     return rows.sort((left, right) => left.name.localeCompare(right.name));
   }
 
+  async function search<T>(
+    table: "parties" | "items",
+    shop: string,
+    term: string,
+    signal: AbortSignal,
+  ) {
+    const column =
+      table === "parties" && /^\+?\d+$/.test(term) ? "phone" : "name";
+    const escaped = term.replace(/[\\%_*]/g, (value) => "\\" + value);
+    let query = client.from(table).select("*").eq("business_id", shop);
+    if (table === "parties") query = query.eq("archived", false);
+    const { data, error } = await query
+      .ilike(column, "%" + escaped + "%")
+      .order("name")
+      .order("id")
+      .limit(30)
+      .abortSignal(signal)
+      .returns<T[]>();
+    if (error) throw error;
+    return data;
+  }
   return {
+    searchParties: (shop, term, signal) =>
+      search<Party>("parties", shop, term, signal),
+    searchItems: (shop, term, signal) =>
+      search<Item>("items", shop, term, signal),
     listParties: (businessId, signal) =>
       list<Party>("parties", businessId, signal),
     listItems: (businessId, signal) => list<Item>("items", businessId, signal),

@@ -124,7 +124,7 @@ const text = {
   itemBased: ["Item based", "பொருள் அடிப்படையில்"],
   item: ["Item", "பொருள்"],
   itemLine: ["Item line", "பொருள் வரி"],
-  addLine: ["Add item line", "பொருள் வரி சேர்க்க"],
+  addLine: ["Add Item", "பொருள் சேர்க்க"],
   removeLine: ["Remove line", "வரியை நீக்குக"],
   quantity: ["Quantity", "அளவு"],
   price: ["Unit price (₹)", "அலகு விலை (₹)"],
