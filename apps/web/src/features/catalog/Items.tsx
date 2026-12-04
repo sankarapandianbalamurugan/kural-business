@@ -1,5 +1,7 @@
+import { useSession } from "../auth/session";
+import { voiceHandoff, voiceTarget } from "../voice/handoff";
 import type { FinanceService } from "../finance/service";
-import { Link, useSearchParams } from "react-router-dom";
+import { useLocation, Link, useSearchParams } from "react-router-dom";
 import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
@@ -21,7 +23,15 @@ import type { CatalogService } from "./service";
 import { RecordsState, Search } from "./shared";
 import { useRecords } from "./useRecords";
 
-function PriceFields({ side, item }: { side: Side; item?: Item }) {
+function PriceFields({
+  side,
+  item,
+  voicePrice,
+}: {
+  side: Side;
+  item?: Item;
+  voicePrice?: string | null;
+}) {
   const { label } = useCatalogCopy();
   return (
     <div className="catalog-pricing">
@@ -32,7 +42,7 @@ function PriceFields({ side, item }: { side: Side; item?: Item }) {
         inputMode="decimal"
         required
         maxLength={24}
-        defaultValue={item ? item[`${side}_paise`] / 100 : ""}
+        defaultValue={item ? item[`${side}_paise`] / 100 : (voicePrice ?? "")}
       />
       <label className="field">
         {label("taxMode")}
@@ -82,6 +92,17 @@ export function ItemsPage({
   const { t, label, locale } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
   const businessId = activeBusiness?.id ?? "";
+  const location = useLocation();
+  const auth = useSession().state;
+  const voice = voiceHandoff(
+    location.state,
+    businessId,
+    auth.status === "authenticated" ? auth.userId : "",
+  );
+  const draft =
+    voice && voiceTarget(voice.draft) === location.pathname
+      ? voice.draft
+      : null;
   const { label: financeLabel } = useFinanceCopy();
   const loadStock = useCallback(
     (signal: AbortSignal) =>
@@ -99,7 +120,9 @@ export function ItemsPage({
   const [query, setQuery] = useState("");
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<string | null>(params.get("item"));
-  const [form, setForm] = useState<"new" | "edit" | "import" | null>(null);
+  const [form, setForm] = useState<"new" | "edit" | "import" | null>(
+    draft ? "new" : null,
+  );
   const [invalid, setInvalid] = useState(false);
   const [importRows, setImportRows] = useState<ItemInput[]>([]);
   const importRevision = useRef(0);
@@ -169,7 +192,7 @@ export function ItemsPage({
                 name="name"
                 required
                 maxLength={120}
-                defaultValue={item?.name ?? ""}
+                defaultValue={item?.name ?? draft?.name ?? ""}
               />
               <Field
                 label={label("unit")}
@@ -177,7 +200,7 @@ export function ItemsPage({
                 list="catalog-units"
                 required
                 maxLength={30}
-                defaultValue={item?.unit ?? ""}
+                defaultValue={item?.unit ?? draft?.unit ?? ""}
                 disabled={item?.has_stock_movements}
                 aria-describedby={
                   item?.has_stock_movements ? "catalog-unit-lock" : undefined
@@ -214,7 +237,14 @@ export function ItemsPage({
                 ))}
               </datalist>
               {sides.map((side) => (
-                <PriceFields key={side} side={side} item={item} />
+                <PriceFields
+                  key={side}
+                  side={side}
+                  item={item}
+                  voicePrice={
+                    side === "sale" ? draft?.sellPrice : draft?.buyPrice
+                  }
+                />
               ))}
               {!finance && (
                 <p className="catalog-subtle">{label("stockPending")}</p>

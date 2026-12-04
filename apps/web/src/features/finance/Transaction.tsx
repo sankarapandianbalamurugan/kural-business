@@ -1,5 +1,14 @@
+import { parsePaise } from "../../domain/amounts";
+import { useVoiceCopy } from "../voice/copy";
+import { financeVoiceDraft, voiceHandoff, voiceTarget } from "../voice/handoff";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { Button, Card } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { useSession } from "../auth/session";
@@ -158,20 +167,29 @@ function ReviewCard({
 
 function Editor({
   initialKind,
+  initialDraft,
+  spokenTotal,
   business,
   original,
   service,
   catalog,
 }: {
   initialKind: EntryKind;
+  initialDraft?: ReturnType<typeof newDraft>;
+  spokenTotal?: string | null;
   business: string;
   original: string;
   service: FinanceService;
   catalog: CatalogService;
 }) {
   const { label, t } = useFinanceCopy();
+  const { label: voiceLabel } = useVoiceCopy();
+  const [acceptedTotal, setAcceptedTotal] = useState<string | null>(null);
+  const expected = spokenTotal ? parsePaise(spokenTotal) : null;
   const [kind, setKind] = useState(initialKind);
-  const [draft, setDraft] = useState(() => ({ ...newDraft(), original }));
+  const [draft, setDraft] = useState(
+    () => initialDraft ?? { ...newDraft(), original },
+  );
   const [review, setReview] = useState<Review | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -402,6 +420,11 @@ function Editor({
         </Card>
       </section>
     );
+  const totalMismatch =
+    review &&
+    expected !== null &&
+    expected.toString() !== review.quote.total_paise &&
+    acceptedTotal !== review.quote.confirmation;
   if (review)
     return (
       <section className="finance-page">
@@ -414,7 +437,18 @@ function Editor({
             payload={review.payload}
           />
           <div className="access-links">
-            {review.quote.requires_advance_confirmation ? (
+            {totalMismatch ? (
+              <>
+                <p role="alert">{voiceLabel("mismatch")}</p>
+                <Button
+                  primary
+                  disabled={pending}
+                  onClick={() => setAcceptedTotal(review.quote.confirmation)}
+                >
+                  {voiceLabel("useCalculated")}
+                </Button>
+              </>
+            ) : review.quote.requires_advance_confirmation ? (
               <Button
                 primary
                 disabled={pending}
@@ -488,6 +522,12 @@ export function TransactionPage({
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const { state } = useSession();
+  const location = useLocation();
+  const voice = voiceHandoff(
+    location.state,
+    activeBusiness?.id ?? "",
+    state.status === "authenticated" ? state.userId : "",
+  );
   const kind = useParams().kind as EntryKind;
   const [params] = useSearchParams();
   const original = params.get("original") ?? "";
@@ -507,8 +547,18 @@ export function TransactionPage({
     );
   return (
     <Editor
-      key={`${state.userId}:${activeBusiness.id}:${kind}:${original}`}
+      key={`${state.userId}:${activeBusiness.id}:${kind}:${original}:${location.key}`}
       initialKind={kind}
+      spokenTotal={
+        voice && voiceTarget(voice.draft) === location.pathname
+          ? voice.draft.amount
+          : null
+      }
+      initialDraft={
+        voice && voiceTarget(voice.draft) === location.pathname
+          ? financeVoiceDraft(voice)
+          : undefined
+      }
       business={activeBusiness.id}
       original={original}
       service={service}

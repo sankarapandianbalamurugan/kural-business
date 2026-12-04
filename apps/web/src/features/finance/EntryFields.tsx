@@ -254,6 +254,9 @@ export function EntryFields({
                   value={draft.category}
                   onChange={(e) => patch({ category: e.target.value })}
                 >
+                  {!draft.category && (
+                    <option value="">{label("choose")}</option>
+                  )}
                   {categories.map((category) => (
                     <option key={category} value={category}>
                       {label(category)}
@@ -268,6 +271,7 @@ export function EntryFields({
                   value={draft.method}
                   onChange={(e) => patch({ method: e.target.value })}
                 >
+                  {!draft.method && <option value="">{label("choose")}</option>}
                   {methods.map((method) => (
                     <option key={method} value={method}>
                       {label(method)}
@@ -433,6 +437,7 @@ export function EntryFields({
             value={draft.method}
             onChange={(e) => patch({ method: e.target.value })}
           >
+            {!draft.method && <option value="">{label("choose")}</option>}
             {methods.map((method) => (
               <option key={method} value={method}>
                 {label(method)}

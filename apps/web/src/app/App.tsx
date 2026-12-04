@@ -1,3 +1,5 @@
+import { VoicePage } from "../features/voice/VoicePage";
+import { VoiceSettingsPage } from "../features/voice/VoiceSettings";
 import { CostingPage } from "../features/finance/CostingPage";
 import { DetailedReports } from "../features/finance/DetailedReports";
 import { AnalyticsPage } from "../features/finance/Analytics";
@@ -112,6 +114,7 @@ export function App({
             <Route
               element={
                 <WorkspaceShell
+                  voice={Boolean(services?.voice)}
                   finance={Boolean(services?.finance && services.catalog)}
                 />
               }
@@ -155,6 +158,23 @@ export function App({
                   path="/bills/:id"
                   element={<BillDetails service={services.finance} />}
                 />
+              )}
+              {services?.voice && services.catalog && (
+                <>
+                  <Route
+                    path="/voice"
+                    element={
+                      <VoicePage
+                        service={services.voice}
+                        catalog={services.catalog}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/voice/settings"
+                    element={<VoiceSettingsPage service={services.voice} />}
+                  />
+                </>
               )}
               {services?.finance && services.catalog && (
                 <>

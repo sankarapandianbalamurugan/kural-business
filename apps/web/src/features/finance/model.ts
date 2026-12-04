@@ -297,7 +297,7 @@ export function wireDraft(kind: EntryKind, draft: Draft): WirePayload {
     if (draft.full || (kind === "sale" && !draft.party))
       payload.paid_in_full = true;
     else payload.paid_paise = scaled(draft.paid);
-    payload.payment_method = draft.method;
+    if (draft.method) payload.payment_method = draft.method;
   } else {
     payload.amount_paise = scaled(draft.amount, true);
     if (kind === "collection" || kind === "payment")

@@ -1,3 +1,4 @@
+import { useVoiceCopy } from "../voice/copy";
 import { FinanceLinks } from "../finance/Reports";
 import { useFinanceCopy } from "../finance/copy";
 import { entryKinds } from "../finance/model";
@@ -10,14 +11,23 @@ import { useLocale } from "../../i18n/locale";
 import { useBusiness } from "../businesses/context";
 import { sections } from "./sections";
 
-export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
+export function WorkspaceShell({
+  finance = false,
+  voice = false,
+}: {
+  finance?: boolean;
+  voice?: boolean;
+}) {
+  const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
   const { pathname } = useLocation();
   const { locale, changeLocale, t } = useLocale();
   const { activeBusiness } = useBusiness();
   const [actionsOpen, setActionsOpen] = useState(false);
   const financialActions =
-    finance && ["/", "/parties", "/bills"].includes(pathname);
+    finance &&
+    (["/", "/parties", "/bills"].includes(pathname) ||
+      (voice && pathname === "/items"));
   const canPost =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   return (
@@ -31,6 +41,11 @@ export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
         </Button>
       </header>
       <main>
+        {voice && pathname === "/more" && (
+          <Card>
+            <Link to="/voice/settings">{voiceLabel("settings")}</Link>
+          </Card>
+        )}
         <Outlet />
       </main>
       {(!finance || (financialActions && canPost)) && (
@@ -62,6 +77,15 @@ export function WorkspaceShell({ finance = false }: { finance?: boolean }) {
         >
           {financialActions && canPost ? (
             <div className="finance-quick">
+              {voice && (
+                <Link
+                  className="button"
+                  to="/voice"
+                  onClick={() => setActionsOpen(false)}
+                >
+                  {voiceLabel("entry")}
+                </Link>
+              )}
               {entryKinds
                 .filter((kind) => kind !== "reversal")
                 .map((kind) => (

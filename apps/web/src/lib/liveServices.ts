@@ -1,3 +1,4 @@
+import { createVoiceService } from "../features/voice/service";
 import { createFinanceService } from "../features/finance/service";
 import { createCatalogService } from "../features/catalog/service";
 import type { Services, Role } from "./services";
@@ -7,6 +8,9 @@ export function createLiveServices(): Services | null {
   const client = createSupabaseClient();
   if (!client) return null;
   return {
+    ...(import.meta.env.VITE_ENABLE_VOICE === "true"
+      ? { voice: createVoiceService(client) }
+      : {}),
     finance: createFinanceService(client),
     catalog: createCatalogService(client),
     auth: {

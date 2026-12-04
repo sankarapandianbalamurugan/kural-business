@@ -18,7 +18,8 @@ Updated for the first V0.16 milestone. Hosted production is V0.14. The V0.15 hos
 | Customer/supplier outstanding and stock reports | Verified locally | Current outstanding and stock snapshots, dated stock movements and filtered CSV. |
 | Low-stock alerts | Verified locally | Owner/manager item-level optional decimal threshold persists. Movement-derived counts and item links are available. |
 | Inventory costing and gross profit | Verified locally | Moving weighted average replay. Missing opening costs, taxed purchases with unknown recoverability, amount-only sales and unsafe reversals affect coverage. No statutory or operating profit claim. |
-| AI voice, ambiguity and provider workflow | Not started | No real API integration. Provider evaluation and credentials are needed before live verification. |
+| Voice recording, extraction contract, catalog matching, clarification and form handoff | Verified locally | Synthetic audio and provider fixtures, shop-scoped settings/quota and existing explicit financial confirmation. |
+| Live multilingual voice and physical mobile browsers | External dependency blocked | Provider credentials, verified current terms/pricing, consented speech samples and physical-device tests are pending. |
 | GST tax invoices, PDF, WhatsApp and printing | Not started | Existing posted details are ordinary bills. No GST compliance claim. |
 | Business settings and shop profile | Partially implemented | Onboarding persists details and defaults. Profile editing, logo, preferences and billing behavior remain. |
 | Support, legal and reminders | Partially implemented | Existing links and reference controls need verified policy/contact content and interaction audit. |
@@ -53,7 +54,7 @@ Migration 008 adds invoker, read-only costing reports. The rules and coverage li
 
 Verification in disposable PostgreSQL and isolated Supabase covered weighted-average costing, discounted purchases, tax-exclusive revenue, fractional sales, unknown opening costs, taxed-purchase uncertainty, amount-only sales, backdated replay, stock thresholds, expense and financial reconciliation, sale/purchase reversals, filter accuracy and cross-shop access denial. Browser coverage includes the detailed report, a downloaded CSV, unavailable costing, and the existing transaction and recovery flows. The 20,000-row local export and valuation reconciled. The benchmark measures database execution only and can be repeated with `supabase/tests/financial_reporting_performance.sql`.
 
-Hosted migrations, backup/restore verification and production deployment remain separate gates. V0.17 has a [plan](v0.17-voice-plan.md) and no live provider integration.
+Hosted migrations, backup/restore verification and production deployment remain separate gates. V0.17 has an [implementation report](v0.17-implementation.md). The real provider adapter is configured only when a server secret is supplied. Live verification is pending.
 
 Comparable final local PostgreSQL sample on the expanded 20,000-row fixture:
 

@@ -1,4 +1,6 @@
-import { Link } from "react-router-dom";
+import { useSession } from "../auth/session";
+import { voiceHandoff, voiceTarget } from "../voice/handoff";
+import { Link, useLocation } from "react-router-dom";
 import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
@@ -21,6 +23,17 @@ export function PartiesPage({
   const { activeBusiness } = useBusiness();
   const { label: financeLabel } = useFinanceCopy();
   const businessId = activeBusiness?.id ?? "";
+  const location = useLocation();
+  const auth = useSession().state;
+  const voice = voiceHandoff(
+    location.state,
+    businessId,
+    auth.status === "authenticated" ? auth.userId : "",
+  );
+  const draft =
+    voice && voiceTarget(voice.draft) === location.pathname
+      ? voice.draft
+      : null;
   const writable =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   const load = useCallback(
@@ -28,11 +41,13 @@ export function PartiesPage({
     [service, businessId],
   );
   const records = useRecords(load);
-  const [kind, setKind] = useState<PartyKind>("customer");
+  const [kind, setKind] = useState<PartyKind>(
+    draft?.intent === "CREATE_SUPPLIER" ? "supplier" : "customer",
+  );
   const [queries, setQueries] = useState({ customer: "", supplier: "" });
   const [archived, setArchived] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [form, setForm] = useState<"new" | "edit" | null>(null);
+  const [form, setForm] = useState<"new" | "edit" | null>(draft ? "new" : null);
   const [invalid, setInvalid] = useState(false);
   const party = records.rows.find((row) => row.id === selected);
   const add = label(kind === "customer" ? "addCustomer" : "addSupplier");
@@ -83,7 +98,9 @@ export function PartiesPage({
               <Field
                 label={label("name")}
                 name="name"
-                defaultValue={form === "edit" ? party?.name : ""}
+                defaultValue={
+                  form === "edit" ? party?.name : (draft?.name ?? "")
+                }
                 required
                 maxLength={120}
               />
@@ -91,7 +108,9 @@ export function PartiesPage({
                 label={label("phone")}
                 name="phone"
                 type="tel"
-                defaultValue={form === "edit" ? (party?.phone ?? "") : ""}
+                defaultValue={
+                  form === "edit" ? (party?.phone ?? "") : (draft?.phone ?? "")
+                }
               />
               <Field
                 label={label("opening")}
