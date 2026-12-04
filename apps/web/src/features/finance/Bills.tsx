@@ -12,7 +12,7 @@ import {
   type Period,
   type TransactionKind,
 } from "./model";
-import type { FinanceService } from "./service";
+import type { BillCursor, FinanceService } from "./service";
 import {
   ActivityHeading,
   BillsLink,
@@ -67,19 +67,23 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const { from, to } = period === "custom" ? custom : dateRange(period);
   const invalid = period === "custom" && (!from || !to || from > to);
+  const filterKey = JSON.stringify([business, kind, from, to, search]);
+  const [paging, setPaging] = useState<{ key: string; cursors: BillCursor[] }>({
+    key: "",
+    cursors: [],
+  });
+  const cursors = paging.key === filterKey ? paging.cursors : [];
+  const before = cursors.at(-1);
   const load = useCallback(
     (signal: AbortSignal) =>
       invalid
         ? Promise.resolve([])
-        : service.bills(business, { kind, from, to }, signal),
-    [business, kind, from, to, invalid, service],
+        : service.bills(business, { kind, from, to, search, before }, signal),
+    [business, kind, from, to, search, before, invalid, service],
   );
   const records = useRecords(load);
-  const bills = records.rows.filter(
-    (row) =>
-      row.party_name?.toLowerCase().includes(search.trim().toLowerCase()) ||
-      !search.trim(),
-  );
+  const bills = records.rows.slice(0, 50);
+  const last = bills.at(-1);
   return (
     <section className="finance-page">
       <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
@@ -171,6 +175,39 @@ export function BillsPage({ service }: { service: FinanceService }) {
                 <p>{label("noBills")}</p>
               </Card>
             ))}
+          {records.status === "ready" &&
+            (cursors.length > 0 || records.rows.length > 50) && (
+              <div className="access-links">
+                <button
+                  className="button"
+                  disabled={!cursors.length}
+                  onClick={() =>
+                    setPaging({ key: filterKey, cursors: cursors.slice(0, -1) })
+                  }
+                >
+                  {label("previousPage")}
+                </button>
+                <button
+                  className="button"
+                  disabled={records.rows.length <= 50 || !last}
+                  onClick={() =>
+                    last &&
+                    setPaging({
+                      key: filterKey,
+                      cursors: [
+                        ...cursors,
+                        {
+                          business_date: last.business_date,
+                          posting_number: last.posting_number,
+                        },
+                      ],
+                    })
+                  }
+                >
+                  {label("nextPage")}
+                </button>
+              </div>
+            )}
         </>
       )}
     </section>

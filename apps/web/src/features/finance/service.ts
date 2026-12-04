@@ -16,7 +16,35 @@ import type {
   TransactionKind,
 } from "./model";
 
+export type AnalyticsTotals = {
+  starts: string;
+  ends: string;
+  sales: string;
+  purchases: string;
+  expenses: string;
+  collections: string;
+  supplier_payments: string;
+  inflow: string;
+  outflow: string;
+  reversals: number;
+};
+export type Analytics = {
+  currency: string;
+  today: string;
+  receivable: string;
+  payable: string;
+  periods: Partial<
+    Record<"today" | "week" | "month" | "custom", AnalyticsTotals>
+  >;
+  recent: (Pick<
+    Activity,
+    "id" | "posting_number" | "kind" | "business_date"
+  > & { total: string })[];
+};
+export type BillCursor = Pick<Activity, "business_date" | "posting_number">;
 export type BillFilters = {
+  search?: string;
+  before?: BillCursor;
   from: string;
   to: string;
   kind: TransactionKind | "";
@@ -27,6 +55,12 @@ export type Detail = {
   allocations: { bill_id: string; delta_paise: number }[];
 };
 export interface FinanceService {
+  dashboard(
+    shop: string,
+    from: string,
+    to: string,
+    signal: AbortSignal,
+  ): Promise<Analytics>;
   preview(shop: string, payload: WirePayload): Promise<Quote>;
   stage(
     shop: string,
@@ -40,11 +74,13 @@ export interface FinanceService {
     shop: string,
     item: string,
     signal: AbortSignal,
+    before?: BillCursor,
   ): Promise<StockEntry[]>;
   ledger(
     shop: string,
     party: string,
     signal: AbortSignal,
+    before?: BillCursor,
   ): Promise<LedgerEntry[]>;
   summary(shop: string, signal: AbortSignal): Promise<ShopSummary[]>;
   balances(shop: string, signal: AbortSignal): Promise<Balance[]>;
@@ -83,6 +119,32 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
       if (data.length < size) return rows;
     }
   }
+  async function history<T>(
+    table: string,
+    shop: string,
+    field: string,
+    value: string,
+    signal: AbortSignal,
+    before?: BillCursor,
+  ) {
+    const query = client
+      .from(table)
+      .select("*")
+      .eq("business_id", shop)
+      .eq(field, value);
+    if (before)
+      query.or(
+        `business_date.lt.${before.business_date},and(business_date.eq.${before.business_date},posting_number.lt.${before.posting_number})`,
+      );
+    const { data, error } = await query
+      .order("business_date", { ascending: false })
+      .order("posting_number", { ascending: false })
+      .limit(51)
+      .abortSignal(signal)
+      .returns<T[]>();
+    if (error) throw error;
+    return data;
+  }
   async function reconcile(
     name: string,
     args: Record<string, unknown>,
@@ -94,6 +156,18 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
     return data as unknown as Submission;
   }
   return {
+    async dashboard(shop, from, to, signal) {
+      const { data, error } = await client
+        .rpc("financial_dashboard", {
+          p_business: shop,
+          p_from: from || null,
+          p_to: to || null,
+        })
+        .abortSignal(signal);
+      if (error) throw error;
+      if (!data) throw new Error("Business analytics unavailable");
+      return data as unknown as Analytics;
+    },
     async preview(shop, payload) {
       const { data, error } = await client.rpc(
         "preview_financial_transaction",
@@ -129,21 +203,23 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
       });
       if (error) throw error;
     },
-    stockHistory: (shop, item, signal) =>
-      list<StockEntry>(
+    stockHistory: (shop, item, signal, before) =>
+      history<StockEntry>(
         "financial_stock_history",
         shop,
-        "business_date",
+        "item_id",
+        item,
         signal,
-        ["item_id", item],
+        before,
       ),
-    ledger: (shop, party, signal) =>
-      list<LedgerEntry>(
+    ledger: (shop, party, signal, before) =>
+      history<LedgerEntry>(
         "financial_ledger_history",
         shop,
-        "business_date",
+        "party_id",
+        party,
         signal,
-        ["party_id", party],
+        before,
       ),
     summary: (shop, signal) =>
       list<ShopSummary>("financial_summary", shop, "business_id", signal),
@@ -166,25 +242,30 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
         signal,
       ),
     async bills(shop, filters, signal) {
-      const rows: Activity[] = [];
-      for (let offset = 0; ; offset += 200) {
-        let query = client
-          .from("financial_activity")
-          .select("*")
-          .eq("business_id", shop);
-        if (filters.from) query = query.gte("business_date", filters.from);
-        if (filters.to) query = query.lte("business_date", filters.to);
-        if (filters.kind) query = query.eq("kind", filters.kind);
-        const { data, error } = await query
-          .order("business_date", { ascending: false })
-          .order("posting_number", { ascending: false })
-          .range(offset, offset + 199)
-          .abortSignal(signal)
-          .returns<Activity[]>();
-        if (error) throw error;
-        rows.push(...data);
-        if (data.length < 200) return rows;
-      }
+      let query = client
+        .from("financial_activity")
+        .select("*")
+        .eq("business_id", shop);
+      if (filters.from) query = query.gte("business_date", filters.from);
+      if (filters.to) query = query.lte("business_date", filters.to);
+      if (filters.kind) query = query.eq("kind", filters.kind);
+      const term = filters.search
+        ?.trim()
+        .replace(/[\\%_*]/g, (value) => "\\" + value);
+      if (term) query = query.ilike("party_name", "%" + term + "%");
+      const cursor = filters.before;
+      if (cursor)
+        query = query.or(
+          `business_date.lt.${cursor.business_date},and(business_date.eq.${cursor.business_date},posting_number.lt.${cursor.posting_number})`,
+        );
+      const { data, error } = await query
+        .order("business_date", { ascending: false })
+        .order("posting_number", { ascending: false })
+        .limit(51)
+        .abortSignal(signal)
+        .returns<Activity[]>();
+      if (error) throw error;
+      return data;
     },
     async detail(shop, id, signal) {
       const [transaction, lines, allocations] = await Promise.all([

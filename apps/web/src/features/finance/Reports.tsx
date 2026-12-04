@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Card } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -6,7 +6,7 @@ import type { CatalogService } from "../catalog/service";
 import { RecordsState } from "../catalog/shared";
 import { useRecords } from "../catalog/useRecords";
 import { useFinanceCopy } from "./copy";
-import type { FinanceService } from "./service";
+import type { BillCursor, FinanceService } from "./service";
 import { Money, Summary } from "./shared";
 
 export function FinanceLinks() {
@@ -62,6 +62,59 @@ export function FinanceSummary({ service }: { service: FinanceService }) {
   );
 }
 
+function useHistoryCursor(key: string) {
+  const [paging, setPaging] = useState<{ key: string; cursors: BillCursor[] }>({
+    key: "",
+    cursors: [],
+  });
+  const cursors = paging.key === key ? paging.cursors : [];
+  return {
+    before: cursors.at(-1),
+    hasPrevious: cursors.length > 0,
+    previous: () => setPaging({ key, cursors: cursors.slice(0, -1) }),
+    next: (row: BillCursor) =>
+      setPaging({
+        key,
+        cursors: [
+          ...cursors,
+          {
+            business_date: row.business_date,
+            posting_number: row.posting_number,
+          },
+        ],
+      }),
+  };
+}
+
+function HistoryControls({
+  paging,
+  rows,
+}: {
+  paging: ReturnType<typeof useHistoryCursor>;
+  rows: BillCursor[];
+}) {
+  const { label } = useFinanceCopy();
+  if (!paging.hasPrevious && rows.length <= 50) return null;
+  return (
+    <div className="access-links">
+      <button
+        className="button"
+        disabled={!paging.hasPrevious}
+        onClick={paging.previous}
+      >
+        {label("previousPage")}
+      </button>
+      <button
+        className="button"
+        disabled={rows.length <= 50}
+        onClick={() => rows[49] && paging.next(rows[49])}
+      >
+        {label("nextPage")}
+      </button>
+    </div>
+  );
+}
+
 export function Inventory({
   service,
   catalog,
@@ -89,10 +142,14 @@ export function Inventory({
     },
     [business, catalog, service],
   );
+  const paging = useHistoryCursor(business + ":" + item);
+  const before = paging.before;
   const loadHistory = useCallback(
     (signal: AbortSignal) =>
-      item ? service.stockHistory(business, item, signal) : Promise.resolve([]),
-    [business, item, service],
+      item
+        ? service.stockHistory(business, item, signal, before)
+        : Promise.resolve([]),
+    [business, item, service, before],
   );
   const items = useRecords(loadItems);
   const history = useRecords(loadHistory);
@@ -142,7 +199,7 @@ export function Inventory({
           {history.status === "ready" &&
             (history.rows.length ? (
               <ul className="finance-bills">
-                {history.rows.map((row) => (
+                {history.rows.slice(0, 50).map((row) => (
                   <li key={row.id}>
                     <Card>
                       <Link to={`/bills/${row.id}`}>
@@ -170,6 +227,9 @@ export function Inventory({
                 <p>{label("noHistory")}</p>
               </Card>
             ))}
+          {history.status === "ready" && (
+            <HistoryControls paging={paging} rows={history.rows} />
+          )}
         </>
       )}
     </section>
@@ -203,10 +263,14 @@ export function PartyLedger({
     },
     [business, catalog, service, side],
   );
+  const paging = useHistoryCursor(business + ":" + party);
+  const before = paging.before;
   const loadHistory = useCallback(
     (signal: AbortSignal) =>
-      party ? service.ledger(business, party, signal) : Promise.resolve([]),
-    [business, party, service],
+      party
+        ? service.ledger(business, party, signal, before)
+        : Promise.resolve([]),
+    [business, party, service, before],
   );
   const parties = useRecords(loadParties);
   const history = useRecords(loadHistory);
@@ -280,7 +344,7 @@ export function PartyLedger({
           {history.status === "ready" &&
             (history.rows.length ? (
               <ul className="finance-bills">
-                {history.rows.map((row) => (
+                {history.rows.slice(0, 50).map((row) => (
                   <li key={row.id}>
                     <Card>
                       <Link to={`/bills/${row.id}`}>
@@ -313,6 +377,9 @@ export function PartyLedger({
                 <p>{label("noHistory")}</p>
               </Card>
             ))}
+          {history.status === "ready" && (
+            <HistoryControls paging={paging} rows={history.rows} />
+          )}
         </>
       )}
     </section>

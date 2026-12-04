@@ -1,6 +1,15 @@
 import { useLocale } from "../../i18n/locale";
 
 const text = {
+  nextPage: ["Next page", "அடுத்த பக்கம்"],
+  previousPage: ["Previous page", "முந்தைய பக்கம்"],
+  reports: ["Financial reports", "நிதி அறிக்கைகள்"],
+  purchasesTotal: ["Purchases", "கொள்முதல்"],
+  salesTotal: ["Sales", "விற்பனை"],
+  recent: ["Recent transactions", "சமீபத்திய பரிவர்த்தனைகள்"],
+  inflow: ["Cash inflow", "பண வரவு"],
+  outflow: ["Cash outflow", "பண வெளியேற்றம்"],
+  exportReport: ["Export report CSV", "அறிக்கையை CSV ஆக ஏற்றுமதி செய்க"],
   currentStock: ["Current stock before → after", "தற்போதைய இருப்பு முன் → பின்"],
   transactionDateStock: [
     "Stock on transaction date before → after",

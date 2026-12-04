@@ -1,3 +1,4 @@
+import { AnalyticsPage } from "../features/finance/Analytics";
 import {
   FinanceSummary,
   Inventory,
@@ -118,7 +119,9 @@ export function App({
                   key={section.key}
                   path={section.path}
                   element={
-                    services?.finance && section.key === "bills" ? (
+                    services?.finance && section.key === "home" ? (
+                      <AnalyticsPage service={services.finance} />
+                    ) : services?.finance && section.key === "bills" ? (
                       <BillsPage service={services.finance} />
                     ) : services?.catalog && section.key === "parties" ? (
                       <PartiesPage
@@ -139,6 +142,12 @@ export function App({
                   }
                 />
               ))}
+              {services?.finance && (
+                <Route
+                  path="/finance/reports"
+                  element={<AnalyticsPage service={services.finance} report />}
+                />
+              )}
               {services?.finance && (
                 <Route
                   path="/bills/:id"

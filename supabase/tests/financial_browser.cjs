@@ -500,6 +500,23 @@ const rpc = (name, body, expected = 200) =>
     await page.goto(ui + "/finance/ledger?side=supplier&party=" + s);
     await page.getByText(/KB-.*Opening Balance/).waitFor();
     await snap("26-supplier-ledger-mobile");
+    stage = "V0.16 dashboard and custom report";
+    await page.goto(ui + "/finance/reports");
+    await heading("Financial reports").waitFor();
+    await input("Date range").selectOption("custom");
+    await input("From date").fill("2026-01-22");
+    await input("To date").fill("2026-01-23");
+    await button("Export report CSV").waitFor();
+    const statement = await rpc("financial_dashboard", {
+      p_business: shop,
+      p_from: "2026-01-22",
+      p_to: "2026-01-23",
+    });
+    assert.equal(statement.currency, "INR");
+    assert.equal(statement.periods.custom.expenses, "0");
+    assert.equal(statement.periods.custom.inflow, "8000");
+    assert.equal(statement.periods.custom.outflow, "8000");
+    assert.equal(statement.periods.custom.reversals, 1);
     const scope = "business_id=eq." + shop;
     const rows = await call("/rest/v1/financial_summary?" + scope);
     assert.equal(rows[0].expense_paise, "0");
@@ -620,6 +637,8 @@ const rpc = (name, body, expected = 200) =>
       [401, 403],
     );
     await rpc("financial_submission_status", { p_business: shop }, [401, 403]);
+    assert.equal(await rpc("financial_dashboard", { p_business: shop }), null);
+
     for (const view of [
       "financial_summary",
       "financial_stock_history",
