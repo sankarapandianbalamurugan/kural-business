@@ -357,7 +357,7 @@ function Editor({
   }
   if (!recovery)
     return (
-      <section className="finance-page">
+      <section className="finance-page transaction-page">
         <h1>{label(kind)}</h1>
         {initial.status === "error" && (
           <p role="alert">{label("recoveryLoadError")}</p>
@@ -367,9 +367,9 @@ function Editor({
     );
   if (recovery.state === "posted")
     return (
-      <section className="finance-page">
+      <section className="finance-page transaction-page">
         <h1>{label("success")}</h1>
-        <Card tone="sage">
+        <Card tone="sage" className="transaction-receipt">
           <p role="status">
             <strong>{recovery.result.reference}</strong> ·{" "}
             <Money value={recovery.result.total_paise} />
@@ -404,7 +404,7 @@ function Editor({
     );
   if (recovery.state === "review_required")
     return (
-      <section className="finance-page">
+      <section className="finance-page transaction-page">
         <h1>{label("review")}</h1>
         <Card>
           <p role="alert">{label("stale")}</p>
@@ -422,7 +422,7 @@ function Editor({
     );
   if (recovery.state === "pending" || uncertain)
     return (
-      <section className="finance-page">
+      <section className="finance-page transaction-page">
         <h1>{label("recovery")}</h1>
         <Card>
           <p role="alert">{label("unknown")}</p>
@@ -445,16 +445,16 @@ function Editor({
     acceptedTotal !== review.quote.confirmation;
   if (review)
     return (
-      <section className="finance-page">
+      <section className="finance-page transaction-page">
         <h1>{label("review")}</h1>
-        <Card>
+        <Card className="transaction-review">
           {notice && <p role="alert">{label(notice)}</p>}
           <ReviewCard
             quote={review.quote}
             options={rows}
             payload={review.payload}
           />
-          <div className="access-links">
+          <div className="access-links transaction-actions">
             {totalMismatch ? (
               <>
                 <p role="alert">{voiceLabel("mismatch")}</p>
@@ -501,11 +501,11 @@ function Editor({
     );
 
   return (
-    <section className="finance-page">
+    <section className="finance-page transaction-page">
       <h1>{label(kind)}</h1>
       <RecordsState status={options.status} retry={options.reload} />
       {options.status === "ready" && rows && (
-        <Card>
+        <Card className="transaction-form">
           <form onSubmit={submit}>
             <fieldset disabled={pending}>
               <EntryFields

@@ -690,3 +690,45 @@ main:has(.catalog-page) ~ .floating-action[aria-expanded] {
   font-size: 1.375rem;
   margin-top: 0;
 }
+
+.bill-filters .field {
+  margin-block: var(--space-1);
+}
+.bill-record .finance-bill-heading a {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.bill-record .finance-summary,
+.transaction-review > .finance-summary {
+  padding: var(--space-3);
+  border-radius: var(--input-radius);
+  background: var(--soft-sage);
+  margin-block-end: 0;
+}
+.bill-record .finance-summary > :first-child,
+.transaction-review > .finance-summary > :first-child {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.finance-tag--unpaid,
+.finance-tag--partial {
+  background: var(--soft-warning);
+  color: var(--warning);
+}
+.finance-tag--reversed {
+  background: var(--soft-error);
+  color: var(--error);
+  text-decoration: none;
+}
+.transaction-form .finance-line {
+  background: var(--soft-sage);
+}
+.transaction-actions .primary {
+  flex-basis: 100%;
+}
+.transaction-actions > [role="alert"] {
+  flex-basis: 100%;
+}
+.transaction-receipt {
+  border-inline-start: 4px solid var(--success);
+}

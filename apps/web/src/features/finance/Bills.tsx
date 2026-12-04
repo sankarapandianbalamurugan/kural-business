@@ -90,7 +90,7 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const bills = records.rows.slice(0, 50);
   const last = bills.at(-1);
   return (
-    <section className="finance-page">
+    <section className="finance-page bills-page">
       <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
       <Search
         value={search}
@@ -98,7 +98,7 @@ export function BillsPage({ service }: { service: FinanceService }) {
         label={label("searchBills")}
         clear={t.close}
       />
-      <Card>
+      <Card className="bill-filters">
         <div className="finance-grid">
           <label className="field">
             {label("type")}
@@ -159,7 +159,7 @@ export function BillsPage({ service }: { service: FinanceService }) {
               <ul className="finance-bills">
                 {bills.map((bill) => (
                   <li key={bill.id}>
-                    <Card>
+                    <Card className="bill-record">
                       <div className="finance-bill-heading">
                         <Link to={`/bills/${bill.id}`}>
                           <ActivityHeading row={bill} />
@@ -239,7 +239,7 @@ export function BillDetails({
   const records = useRecords(load);
   const data = records.rows[0];
   return (
-    <section className="finance-page">
+    <section className="finance-page bills-page">
       <h1>{label("billDetails")}</h1>
       <RecordsState status={records.status} retry={records.reload} />
       {records.status === "ready" && data && (
