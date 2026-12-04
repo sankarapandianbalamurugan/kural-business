@@ -699,7 +699,7 @@ const rpc = (name, body, expected = 200) =>
     await input("From date").fill("2026-01-12");
     await input("To date").fill("2026-01-12");
     await page
-      .getByText(/· Test Supplier/)
+      .getByRole("link", { name: /Test Supplier.*Add Purchase/ })
       .first()
       .waitFor();
     await snap("11-bills-mobile");
