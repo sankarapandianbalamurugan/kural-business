@@ -156,7 +156,7 @@ export function PartiesPage({
     return (
       <>
         <h1>{details}</h1>
-        <Card tone="sage" className="party-details">
+        <Card className="party-details">
           <h2>{party.name}</h2>
           {finance && (
             <p className="party-amount">
@@ -254,18 +254,6 @@ export function PartiesPage({
     <section className="catalog-page parties-page">
       <div className="catalog-title">
         <h1>{t.parties}</h1>
-        {writable && records.status === "ready" && (
-          <Button
-            primary
-            onClick={() => {
-              reset();
-              setSelected(null);
-              setForm("new");
-            }}
-          >
-            + {add}
-          </Button>
-        )}
       </div>
       <div
         className="catalog-tabs"
@@ -317,7 +305,7 @@ export function PartiesPage({
         <>
           {visible.length ? (
             <Card>
-              <ul className="catalog-list">
+              <ul className="catalog-list reference-party-list">
                 {visible.map((row) => (
                   <li key={row.id}>
                     <button
@@ -375,6 +363,20 @@ export function PartiesPage({
           </div>
         </>
       )}
+      <div className="reference-catalog-action">
+        {writable && records.status === "ready" && (
+          <Button
+            primary
+            onClick={() => {
+              reset();
+              setSelected(null);
+              setForm("new");
+            }}
+          >
+            + {add}
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

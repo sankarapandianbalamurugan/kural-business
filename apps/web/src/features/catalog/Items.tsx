@@ -452,18 +452,6 @@ export function ItemsPage({
     <section className="catalog-page items-page">
       <div className="catalog-title">
         <h1>{t.items}</h1>
-        {writable && records.status === "ready" && (
-          <Button
-            primary
-            onClick={() => {
-              reset();
-              setSelected(null);
-              setForm("new");
-            }}
-          >
-            + {label("addItem")}
-          </Button>
-        )}
       </div>
       <Search
         value={query}
@@ -475,39 +463,31 @@ export function ItemsPage({
       {records.status === "ready" && (
         <>
           {visible.length ? (
-            <Card>
-              <ul className="catalog-list">
-                {visible.map((row) => (
-                  <li key={row.id}>
-                    <button
-                      className="catalog-row item-row"
-                      onClick={() => {
-                        reset();
-                        setSelected(row.id);
-                      }}
-                    >
-                      <span>
+            <ul className="catalog-list reference-items">
+              {visible.map((row) => (
+                <li key={row.id}>
+                  <Card>
+                    <button className="catalog-row item-row" onClick={() => {
+                      reset();
+                      setSelected(row.id);
+                    }}>
+                      <span className="reference-item-identity">
                         <strong>{row.name}</strong>
-                        <small>
-                          {row.unit} ·{" "}
-                          {finance
-                            ? stock.status === "ready"
-                              ? (stock.rows.find(
-                                  (balance) => balance.item_id === row.id,
-                                )?.quantity_thousandths ?? 0) / 1000
-                              : "—"
-                            : label("stockPending")}
-                        </small>
+                        <small>{row.unit} · {finance
+                          ? stock.status === "ready"
+                            ? (stock.rows.find((balance) => balance.item_id === row.id)?.quantity_thousandths ?? 0) / 1000
+                            : "—"
+                          : label("stockPending")}</small>
                       </span>
-                      <span className="item-price">
-                        {formatMoney(finalPrice(row, "sale"), locale)}
+                      <span className="reference-item-prices">
+                        <span><small>{label("salePrice")}</small><strong>{formatMoney(finalPrice(row, "sale"), locale)}</strong></span>
+                        <span><small>{label("purchasePrice")}</small><strong>{formatMoney(finalPrice(row, "purchase"), locale)}</strong></span>
                       </span>
-                      <span aria-hidden="true">›</span>
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                  </Card>
+                </li>
+              ))}
+            </ul>
           ) : (
             <Card>
               <p>{label(query.trim() ? "noResults" : "empty")}</p>
@@ -549,6 +529,20 @@ export function ItemsPage({
           </div>
         </>
       )}
+      <div className="reference-catalog-action">
+        {writable && records.status === "ready" && (
+          <Button
+            primary
+            onClick={() => {
+              reset();
+              setSelected(null);
+              setForm("new");
+            }}
+          >
+            + {label("addItem")}
+          </Button>
+        )}
+      </div>
     </section>
   );
 }
