@@ -53,9 +53,6 @@ export function PartiesPage({
   const due = new Map(
     balances.rows.map((row) => [row.party_id, row.due_paise]),
   );
-  const balanceLabel = financeLabel(
-    kind === "customer" ? "receivable" : "payable",
-  );
   const [kind, setKind] = useState<PartyKind>(
     draft?.intent === "CREATE_SUPPLIER" ? "supplier" : "customer",
   );
@@ -65,6 +62,9 @@ export function PartiesPage({
   const [form, setForm] = useState<"new" | "edit" | null>(draft ? "new" : null);
   const [invalid, setInvalid] = useState(false);
   const party = records.rows.find((row) => row.id === selected);
+  const balanceLabel = financeLabel(
+    kind === "customer" ? "receivable" : "payable",
+  );
   const add = label(kind === "customer" ? "addCustomer" : "addSupplier");
   const plural = label(kind === "customer" ? "customers" : "suppliers");
   const details = label(

@@ -873,3 +873,20 @@ main:has(.catalog-page) ~ .floating-action[aria-expanded] {
   text-align: start;
   border-radius: var(--input-radius);
 }
+
+/* Leave focus targets clear of the fixed dock and transaction action. */
+html:has(.dock) {
+  scroll-padding-block-end: calc(150px + env(safe-area-inset-bottom));
+}
+@media (max-width: 350px) {
+  .party-row {
+    gap: var(--space-2);
+  }
+  .catalog-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .dashboard-balances .card {
+    padding: var(--space-3);
+  }
+}
