@@ -37,6 +37,7 @@ export function WorkspaceShell({
       <header className="site-header">
         <Link className="active-shop" to="/businesses">
           <strong>{activeBusiness?.name}</strong>
+          <Icon name="chevron" />
         </Link>
         <Button onClick={() => changeLocale(locale === "en" ? "ta" : "en")}>
           {t.switchLanguage}
@@ -70,7 +71,8 @@ export function WorkspaceShell({
           aria-expanded={actionsOpen}
           onClick={() => setActionsOpen(true)}
         >
-          <Icon name="sale" />
+          <Icon name="plus" />
+          <span>{finance ? label("sale") : t.moreActions}</span>
         </Button>
       )}
       <nav className="dock" aria-label={t.navigation}>
@@ -92,10 +94,11 @@ export function WorkspaceShell({
             <div className="finance-quick">
               {voice && (
                 <Link
-                  className="button"
+                  className="button primary quick-voice"
                   to="/voice"
                   onClick={() => setActionsOpen(false)}
                 >
+                  <Icon name="mic" />
                   {voiceLabel("entry")}
                 </Link>
               )}
@@ -103,7 +106,7 @@ export function WorkspaceShell({
                 .filter((kind) => kind !== "reversal")
                 .map((kind) => (
                   <Link
-                    className="button"
+                    className={kind === "sale" ? "button primary" : "button"}
                     key={kind}
                     to={`/transactions/new/${kind}`}
                     onClick={() => setActionsOpen(false)}

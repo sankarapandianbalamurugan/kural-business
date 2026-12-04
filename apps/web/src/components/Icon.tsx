@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const icons: Record<
-  "home" | "parties" | "bills" | "items" | "more" | "sale",
+  "home" | "parties" | "bills" | "items" | "more" | "sale" | "plus" | "chevron" | "mic",
   ReactNode
 > = {
   home: <path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7" />,
@@ -20,6 +20,9 @@ const icons: Record<
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevron: <path d="m9 18 6-6-6-6" />,
+  mic: <path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />,
   sale: <path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h5" />,
 };
 

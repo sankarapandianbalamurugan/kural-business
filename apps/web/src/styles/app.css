@@ -17,19 +17,20 @@ body {
 .site-header,
 main,
 .dock {
-  max-width: 540px;
+  max-width: var(--workspace-width);
   margin-inline: auto;
 }
 .site-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 20px;
+  padding: max(16px, env(safe-area-inset-top)) var(--gutter) 8px;
   gap: var(--space-3);
 }
 .site-header strong {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: clamp(1rem, 4vw, 1.375rem);
+  line-height: 1.4;
+  font-weight: 700;
 }
 main {
   padding: 0 var(--gutter) calc(164px + env(safe-area-inset-bottom));
@@ -134,6 +135,7 @@ main a:not(.button) {
   box-shadow: 0 5px 25px #24392b18;
   backdrop-filter: blur(12px);
   z-index: 5;
+  max-width: var(--dock-width);
 }
 .dock a {
   font-size: 11px;
@@ -144,7 +146,7 @@ main a:not(.button) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
   flex-direction: column;
   text-align: center;
   line-height: 1.2;
@@ -168,14 +170,19 @@ main a:not(.button) {
   position: fixed;
   right: max(20px, calc((100% - 520px) / 2));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px);
-  width: 52px;
-  height: 52px;
-  box-shadow: var(--shadow);
+  min-height: 54px;
+  max-width: calc(100% - 40px);
+  padding-inline: var(--space-4);
+  gap: var(--space-2);
+  z-index: 6;
+  box-shadow: 0 4px 18px #24392b35;
 }
 dialog {
   position: fixed;
   margin: auto;
-  max-width: min(calc(100% - 24px), 520px);
+  max-width: min(calc(100% - 24px), var(--dock-width));
+  max-height: min(85dvh, 640px);
+  overflow: auto;
   width: 100%;
   padding: 18px;
   background: var(--surface);
@@ -217,7 +224,7 @@ dialog.sheet {
     padding-inline: 28px;
   }
   .dock {
-    max-width: 520px;
+    max-width: var(--dock-width);
   }
 }
 @media (max-width: 350px) {
@@ -317,8 +324,29 @@ dialog.sheet {
   overflow-wrap: anywhere;
 }
 .active-shop {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: var(--space-2);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.active-shop .icon,
+.floating-action .icon {
+  flex: none;
+}
+.site-header .button {
+  flex: none;
+}
+.dialog-header h2 {
+  margin: 0;
+}
+.dialog-header .button {
+  min-width: 48px;
+}
+.quick-voice {
+  grid-column: 1 / -1;
+  gap: var(--space-2);
 }
 
 .startup {
@@ -578,9 +606,6 @@ main .catalog-pricing select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-}
-.finance-quick > :first-child {
-  background: var(--lime);
 }
 .finance-page .button.primary {
   background: var(--lime);
