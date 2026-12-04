@@ -7,6 +7,9 @@ import { ErrorBoundary } from "./app/ErrorBoundary";
 import { LocaleProvider } from "./i18n/LocaleProvider";
 import { useLocale } from "./i18n/locale";
 import { createLiveServices } from "./lib/liveServices";
+import "@fontsource-variable/manrope";
+import "@fontsource/noto-sans-tamil/tamil-400.css";
+import "@fontsource/noto-sans-tamil/tamil-700.css";
 import "./styles/app.css";
 
 const services = (() => {

@@ -99,7 +99,7 @@ main a:not(.button) {
   border-color: transparent;
 }
 .button:not(:disabled):hover {
-  filter: brightness(0.97);
+  border-color: var(--muted);
 }
 .field {
   display: grid;
@@ -189,7 +189,8 @@ dialog {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.button:disabled {
+.button:disabled,
+.button.primary:disabled {
   cursor: not-allowed;
   background: var(--bg);
   color: var(--muted);
@@ -606,9 +607,6 @@ main .catalog-pricing select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-}
-.finance-page .button.primary {
-  background: var(--lime);
 }
 main:has(.catalog-page) ~ .floating-action[aria-expanded] {
   display: grid;
