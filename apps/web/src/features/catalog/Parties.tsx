@@ -2,6 +2,8 @@ import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
 import { Link, useLocation } from "react-router-dom";
 import { useFinanceCopy } from "../finance/copy";
+import type { FinanceService } from "../finance/service";
+import { Money } from "../finance/shared";
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -17,7 +19,7 @@ export function PartiesPage({
   finance,
 }: {
   service: CatalogService;
-  finance?: boolean;
+  finance?: FinanceService;
 }) {
   const { t, label } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
@@ -41,6 +43,19 @@ export function PartiesPage({
     [service, businessId],
   );
   const records = useRecords(load);
+  const balances = useRecords(
+    useCallback(
+      (signal: AbortSignal) =>
+        finance ? finance.balances(businessId, signal) : Promise.resolve([]),
+      [finance, businessId],
+    ),
+  );
+  const due = new Map(
+    balances.rows.map((row) => [row.party_id, row.due_paise]),
+  );
+  const balanceLabel = financeLabel(
+    kind === "customer" ? "receivable" : "payable",
+  );
   const [kind, setKind] = useState<PartyKind>(
     draft?.intent === "CREATE_SUPPLIER" ? "supplier" : "customer",
   );
@@ -141,8 +156,18 @@ export function PartiesPage({
     return (
       <>
         <h1>{details}</h1>
-        <Card>
+        <Card tone="sage" className="party-details">
           <h2>{party.name}</h2>
+          {finance && (
+            <p className="party-amount">
+              {balanceLabel} ·{" "}
+              {balances.status === "ready" ? (
+                <Money value={due.get(party.id) ?? 0} />
+              ) : (
+                "—"
+              )}
+            </p>
+          )}
           {party.phone && <p>{party.phone}</p>}
           <p className="catalog-subtle">
             {label(party.archived ? "archived" : "active")}
@@ -226,7 +251,7 @@ export function PartiesPage({
     );
 
   return (
-    <section className="catalog-page">
+    <section className="catalog-page parties-page">
       <h1>{t.parties}</h1>
       <div
         className="catalog-tabs"
@@ -271,6 +296,9 @@ export function PartiesPage({
         </Button>
       </div>
       <RecordsState status={records.status} retry={records.reload} />
+      {finance && (
+        <RecordsState status={balances.status} retry={balances.reload} />
+      )}
       {records.status === "ready" && (
         <>
           {visible.length ? (
@@ -279,7 +307,7 @@ export function PartiesPage({
                 {visible.map((row) => (
                   <li key={row.id}>
                     <button
-                      className="catalog-row"
+                      className="catalog-row party-row"
                       onClick={() => {
                         reset();
                         setSelected(row.id);
@@ -292,6 +320,16 @@ export function PartiesPage({
                         <strong>{row.name}</strong>
                         {row.phone && <small>{row.phone}</small>}
                       </span>
+                      {finance && (
+                        <span className="party-amount">
+                          <small>{balanceLabel}</small>
+                          {balances.status === "ready" ? (
+                            <Money value={due.get(row.id) ?? 0} />
+                          ) : (
+                            "—"
+                          )}
+                        </span>
+                      )}
                       <span aria-hidden="true">›</span>
                     </button>
                   </li>

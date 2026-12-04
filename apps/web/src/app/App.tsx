@@ -145,7 +145,7 @@ export function App({
                     ) : services?.catalog && section.key === "parties" ? (
                       <PartiesPage
                         service={services.catalog}
-                        finance={Boolean(services.finance)}
+                        finance={services.finance}
                       />
                     ) : services?.catalog && section.key === "items" ? (
                       <ItemsPage
