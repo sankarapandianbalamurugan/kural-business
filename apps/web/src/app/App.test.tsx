@@ -275,8 +275,9 @@ it("ignores a stale business selection, switches shops and clears the selection 
   expect(await screen.findByRole("link", { name: shop.name })).toBeTruthy();
   expect(localStorage.getItem(businessKey)).toBe(shop.id);
   fireEvent.click(screen.getByRole("link", { name: "More" }));
-  fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
   fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+  const dialog = await screen.findByRole("dialog", { name: "Log out?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Log out" }));
   await screen.findByRole("heading", { name: "Mobile login" });
   expect(localStorage.getItem(businessKey)).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();

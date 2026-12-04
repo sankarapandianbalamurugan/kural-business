@@ -1,3 +1,4 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, Outlet, useNavigate } from "react-router-dom";
 import { Button, Field } from "../../components/ui";
@@ -39,6 +40,7 @@ export function BusinessOnboarding() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const submittedForm = event.currentTarget;
     if (busy.current || status !== "ready") return;
     const fields = new FormData(event.currentTarget);
     const read = (name: string) => String(fields.get(name) ?? "").trim();
@@ -78,6 +80,7 @@ export function BusinessOnboarding() {
     setError(null);
     try {
       const id = await service.create(input, request.current.id);
+      markFormSaved(submittedForm);
       refresh(id);
       navigate("/", { replace: true });
     } catch {

@@ -41,7 +41,7 @@ export function EmailLogin() {
   return (
     <AccessScreen title={t.emailLogin}>
       <p>{service ? t.emailLoginDescription : t.emailLoginUnavailable}</p>
-      <form onSubmit={submit}>
+      <form data-no-draft onSubmit={submit}>
         <fieldset disabled={!service || pending}>
           <Field
             label={t.emailAddress}

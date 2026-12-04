@@ -1,7 +1,8 @@
 import { PwaStatus } from "./app/PwaStatus";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { FormNavigationGuard } from "./app/FormNavigationGuard";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { LocaleProvider } from "./i18n/LocaleProvider";
@@ -26,22 +27,23 @@ function Root() {
   return (
     <ErrorBoundary message={t.error}>
       <PwaStatus />
-      <BrowserRouter>
-        <App
-          services={services}
-          emailLogin={import.meta.env.VITE_ENABLE_DEV_EMAIL_LOGIN === "true"}
-        />
-      </BrowserRouter>
+      <FormNavigationGuard />
+      <App
+        services={services}
+        emailLogin={import.meta.env.VITE_ENABLE_DEV_EMAIL_LOGIN === "true"}
+      />
     </ErrorBoundary>
   );
 }
+
+const router = createBrowserRouter([{ path: "*", element: <Root /> }]);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Application mount is missing");
 createRoot(root).render(
   <StrictMode>
     <LocaleProvider>
-      <Root />
+      <RouterProvider router={router} />
     </LocaleProvider>
   </StrictMode>,
 );

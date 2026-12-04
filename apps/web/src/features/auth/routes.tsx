@@ -1,3 +1,4 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Link,
@@ -102,10 +103,12 @@ export function MobileLogin({ emailLogin = false }: { emailLogin?: boolean }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const submittedForm = event.currentTarget;
     if (!service || busy.current) return;
     const normalized = normalizeIndianMobile(phone);
     if (!normalized) return setError("phoneInvalid");
     if (challenge?.phone === normalized && challenge.resendAt > Date.now()) {
+      markFormSaved(submittedForm);
       navigate("/verify", { state: location.state });
       return;
     }
@@ -114,6 +117,7 @@ export function MobileLogin({ emailLogin = false }: { emailLogin?: boolean }) {
     setError(null);
     try {
       await service.requestOtp(normalized);
+      markFormSaved(submittedForm);
       setChallenge({ phone: normalized, resendAt: Date.now() + resendDelayMs });
       navigate("/verify", { state: location.state });
     } catch (failure) {
@@ -131,7 +135,7 @@ export function MobileLogin({ emailLogin = false }: { emailLogin?: boolean }) {
       ) : (
         <p role="status">{t.loginUnavailable}</p>
       )}
-      <form onSubmit={submit}>
+      <form data-no-draft onSubmit={submit}>
         <div className="phone-field">
           <span aria-hidden="true">+91</span>
           <Field
@@ -228,6 +232,7 @@ export function OtpVerification() {
         {t.otpDescription} <bdi>{phone}</bdi>
       </p>
       <form
+        data-no-draft
         onSubmit={(event) => {
           event.preventDefault();
           void run("verify");

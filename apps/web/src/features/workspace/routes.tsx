@@ -3,14 +3,13 @@ import { useVoiceCopy } from "../voice/copy";
 import { FinanceLinks } from "../finance/Reports";
 import { useFinanceCopy } from "../finance/copy";
 import { entryKinds } from "../finance/model";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Link,
   NavLink,
   Outlet,
   useLocation,
   useNavigate,
-  useBeforeUnload,
 } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Button, Card, Dialog } from "../../components/ui";
@@ -28,26 +27,8 @@ export function WorkspaceShell({
 }) {
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
-  const { pathname, search, key } = useLocation();
-  const dirty = useRef<string | null>(null);
-  const { locale, t } = useLocale();
-  const leaveMessage =
-    locale === "ta"
-      ? "சேமிக்காத மாற்றங்கள் இழக்கப்படலாம். வெளியேறவா?"
-      : "Leave this form? Unsaved changes may be lost.";
-  useBeforeUnload((event) => {
-    if (dirty.current === key && document.querySelector("main form")) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-  });
-  function allowLeave() {
-    return (
-      dirty.current !== key ||
-      !document.querySelector("main form") ||
-      window.confirm(leaveMessage)
-    );
-  }
+  const { pathname, search } = useLocation();
+  const { t } = useLocale();
   const navigate = useNavigate();
   const secondary = !sections.some((section) => section.path === pathname);
   const activeForm =
@@ -77,7 +58,6 @@ export function WorkspaceShell({
             title={t.back}
             aria-label={t.back}
             onClick={() => {
-              if (!allowLeave()) return;
               if (window.history.state?.idx > 0) navigate(-1);
               else
                 navigate(
@@ -91,27 +71,12 @@ export function WorkspaceShell({
             <Icon name="back" />
           </Button>
         )}
-        <Link
-          className="active-shop"
-          to="/businesses"
-          onClick={(event) => {
-            if (!allowLeave()) event.preventDefault();
-          }}
-        >
+        <Link className="active-shop" to="/businesses">
           <strong>{activeBusiness?.name}</strong>
           <Icon name="chevron" />
         </Link>
       </header>
-      <main
-        className={pathname === "/" ? undefined : "reference-workspace"}
-        onChangeCapture={(event) => {
-          if (
-            event.target instanceof HTMLElement &&
-            event.target.closest("form")
-          )
-            dirty.current = key;
-        }}
-      >
+      <main className={pathname === "/" ? undefined : "reference-workspace"}>
         <Outlet />
       </main>
       {!activeForm && (!finance || (financialActions && canPost)) && (
@@ -129,14 +94,7 @@ export function WorkspaceShell({
       )}
       <nav className="dock" aria-label={t.navigation}>
         {sections.map(({ key, path }) => (
-          <NavLink
-            key={key}
-            to={path}
-            end
-            onClick={(event) => {
-              if (!allowLeave()) event.preventDefault();
-            }}
-          >
+          <NavLink key={key} to={path} end>
             <Icon name={key} />
             <span>{t[key]}</span>
           </NavLink>

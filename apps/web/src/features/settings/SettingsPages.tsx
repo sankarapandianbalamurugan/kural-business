@@ -1,3 +1,4 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Field } from "../../components/ui";
@@ -75,7 +76,8 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!owner || lock.current) return;
-    const fields = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const fields = new FormData(form);
     const read = (key: string) => String(fields.get(key) ?? "").trim();
     lock.current = true;
     setSaving(true);
@@ -112,6 +114,7 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
         p_mime: upload ? "image/jpeg" : null,
       };
       await service.save(shop, input);
+      markFormSaved(form);
       setNotice(l("Shop settings saved.", "கடை அமைப்புகள் சேமிக்கப்பட்டன."));
       records.reload();
       refresh(shop, true);
