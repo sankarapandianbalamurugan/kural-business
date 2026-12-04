@@ -450,7 +450,21 @@ export function ItemsPage({
 
   return (
     <section className="catalog-page items-page">
-      <h1>{t.items}</h1>
+      <div className="catalog-title">
+        <h1>{t.items}</h1>
+        {writable && records.status === "ready" && (
+          <Button
+            primary
+            onClick={() => {
+              reset();
+              setSelected(null);
+              setForm("new");
+            }}
+          >
+            + {label("addItem")}
+          </Button>
+        )}
+      </div>
       <Search
         value={query}
         change={setQuery}
@@ -511,27 +525,15 @@ export function ItemsPage({
               </Link>
             )}
             {writable && (
-              <>
-                <Button
-                  primary
-                  onClick={() => {
-                    reset();
-                    setSelected(null);
-                    setForm("new");
-                  }}
-                >
-                  + {label("addItem")}
-                </Button>
-                <Button
-                  onClick={() => {
-                    reset();
-                    setSelected(null);
-                    setForm("import");
-                  }}
-                >
-                  {label("import")}
-                </Button>
-              </>
+              <Button
+                onClick={() => {
+                  reset();
+                  setSelected(null);
+                  setForm("import");
+                }}
+              >
+                {label("import")}
+              </Button>
             )}
             <Button
               disabled={!visible.length}

@@ -252,7 +252,21 @@ export function PartiesPage({
 
   return (
     <section className="catalog-page parties-page">
-      <h1>{t.parties}</h1>
+      <div className="catalog-title">
+        <h1>{t.parties}</h1>
+        {writable && records.status === "ready" && (
+          <Button
+            primary
+            onClick={() => {
+              reset();
+              setSelected(null);
+              setForm("new");
+            }}
+          >
+            + {add}
+          </Button>
+        )}
+      </div>
       <div
         className="catalog-tabs"
         role="group"
@@ -342,18 +356,6 @@ export function PartiesPage({
             </Card>
           )}
           <div className="access-links">
-            {writable && (
-              <Button
-                primary
-                onClick={() => {
-                  reset();
-                  setSelected(null);
-                  setForm("new");
-                }}
-              >
-                + {add}
-              </Button>
-            )}
             <Button
               disabled={!visible.length}
               onClick={() =>

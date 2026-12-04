@@ -904,3 +904,15 @@ html:has(.dock) {
     border-top: 1px solid var(--border);
   }
 }
+
+.catalog-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-4) var(--space-3);
+}
+.catalog-title h1 {
+  margin: 0;
+}
