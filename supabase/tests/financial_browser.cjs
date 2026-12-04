@@ -241,11 +241,15 @@ const rpc = (name, body, expected = 200) =>
       await page.goto(ui + "/transactions/new/" + kind);
     };
     const review = async () => {
-      await button("Review transaction").click();
+      await page
+        .getByRole("button", {
+          name: /^(Review transaction|Review Sale|Review Purchase)$/,
+        })
+        .click();
       await heading("Review transaction").waitFor();
     };
     const confirm = async () => {
-      await button("Confirm and post").click();
+      await button("Confirm & Save").click();
       await heading("Transaction posted").waitFor();
     };
     const post = async () => {
@@ -253,12 +257,25 @@ const rpc = (name, body, expected = 200) =>
       await button("Continue").click();
     };
     const date = (d) => input("Business date").fill("2026-01-" + d);
-    const party = (role, id) => input(role).selectOption(id);
-    const line = async (n, id) =>
-      page
-        .getByRole("group", { name: "Item line " + n, exact: true })
-        .getByLabel("Item", { exact: true })
-        .selectOption(id);
+    async function choose(field, id) {
+      await field.click();
+      await page.locator(`[role="option"][data-choice-id="${id}"]`).click();
+    }
+    const party = (role, id) => choose(input(role), id);
+    const line = (n, id) =>
+      choose(
+        page.getByRole("combobox", { name: "Item", exact: true }).nth(n - 1),
+        id,
+      );
+    async function language(language) {
+      const previous = page.url();
+      await page.goto(ui + "/settings/shop");
+      await input("Language").or(input("மொழி")).first().selectOption(language);
+      await page
+        .locator(`html[lang="${language}"]`)
+        .waitFor({ state: "attached" });
+      await page.goto(previous);
+    }
     await entry("opening_stock");
     await input("Item").selectOption(item);
     await input("Quantity").fill("10");
@@ -315,7 +332,7 @@ const rpc = (name, body, expected = 200) =>
     await party("Supplier", s);
     await date("12");
     await line(1, item);
-    await button("+ Add item line").click();
+    await button("+ Add Item").click();
     await line(2, item2);
     await snap("02-purchase-mobile");
     await review();
@@ -348,7 +365,7 @@ const rpc = (name, body, expected = 200) =>
     await page
       .locator("html[data-printed=true]")
       .waitFor({ state: "attached" });
-    await page.getByRole("button", { name: "தமிழ்", exact: true }).click();
+    await language("ta");
     const [pdf] = await Promise.all([
       page.waitForEvent("download"),
       button("PDF பதிவிறக்கம்").click(),
@@ -356,7 +373,7 @@ const rpc = (name, body, expected = 200) =>
     const bytes = require("node:fs").readFileSync(await pdf.path());
     assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
     assert.ok(bytes.length > 1000);
-    await button("English").click();
+    await language("en");
     await page.goto(salePath);
     await page.goto(ui + "/transactions/new/sale");
     await button("Continue").click();
@@ -410,7 +427,11 @@ const rpc = (name, body, expected = 200) =>
     await date("15");
     await line(1, item);
     await input("Quantity").fill("999");
-    await button("Review transaction").click();
+    await page
+      .getByRole("button", {
+        name: /^(Review transaction|Review Sale|Review Purchase)$/,
+      })
+      .click();
     await page.getByText(/make stock negative/).waitFor();
     await snap("32-insufficient-stock-mobile");
     await direct({
@@ -455,7 +476,7 @@ const rpc = (name, body, expected = 200) =>
     await input("Amount (₹)").fill("1000");
     await review();
     await button("Review excess as an advance").click();
-    await button("Confirm and post").waitFor();
+    await button("Confirm & Save").waitFor();
     await snap("08-advance-review-mobile");
     await post();
     await direct({
@@ -466,7 +487,7 @@ const rpc = (name, body, expected = 200) =>
       paid_paise: 0,
     });
     await entry("apply_advance");
-    await input("Party").selectOption(c);
+    await party("Party", c);
     await date("20");
     await input("Amount (₹)").fill("20");
     await input("Advance receipt").selectOption({ index: 1 });
@@ -486,11 +507,15 @@ const rpc = (name, body, expected = 200) =>
       amount_paise: 800,
       payment_method: "cash",
     });
-    await button("Confirm and post").click();
+    await button("Confirm & Save").click();
     await page.getByText(/Details changed/).waitFor();
-    await button("Review transaction").click();
+    await page
+      .getByRole("button", {
+        name: /^(Review transaction|Review Sale|Review Purchase)$/,
+      })
+      .click();
     await button("Review excess as an advance").click();
-    await button("Confirm and post").waitFor();
+    await button("Confirm & Save").waitFor();
     stage = "concurrent tabs, lost response and reopened browser";
     const submissions = [];
     const staged = [];
@@ -506,7 +531,7 @@ const rpc = (name, body, expected = 200) =>
       submissions.push(route.request().postDataJSON());
       await route.abort();
     });
-    await button("Confirm and post").evaluate((el) => {
+    await button("Confirm & Save").evaluate((el) => {
       el.click();
       el.click();
     });
@@ -580,7 +605,10 @@ const rpc = (name, body, expected = 200) =>
     const expenseUrl = page.url();
     await page.goto(ui + "/bills?type=expense");
     await heading("Expense history").waitFor();
-    await page.getByRole("link", { name: /Expense.*KB-/ }).first().waitFor();
+    await page
+      .getByRole("link", { name: /Expense.*KB-/ })
+      .first()
+      .waitFor();
     await snap("20-expense-history-mobile");
     await page.goto(expenseUrl);
     await page.getByRole("link", { name: "Reverse transaction" }).click();
@@ -712,7 +740,7 @@ const rpc = (name, body, expected = 200) =>
     await party("Customer", c);
     await line(1, item);
     await snap("14-sale-desktop");
-    await page.getByRole("button", { name: "தமிழ்", exact: true }).click();
+    await language("ta");
     await heading("விற்பனை சேர்க்க").waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await snap("15-sale-tamil-mobile");
@@ -725,7 +753,7 @@ const rpc = (name, body, expected = 200) =>
         "Horizontal overflow at " + width,
       );
     }
-    await button("English").click();
+    await language("en");
     await page.getByRole("link", { name, exact: true }).click();
     await button(secondName).click();
     await page.goto(details);

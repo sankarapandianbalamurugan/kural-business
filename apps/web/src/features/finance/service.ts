@@ -79,6 +79,7 @@ export type Analytics = {
 export type BillCursor = Pick<Activity, "business_date" | "posting_number">;
 export type BillFilters = {
   search?: string;
+  party?: string;
   before?: BillCursor;
   from: string;
   to: string;
@@ -335,6 +336,7 @@ export function createFinanceService(client: SupabaseClient): FinanceService {
         .eq("business_id", shop);
       if (filters.from) query = query.gte("business_date", filters.from);
       if (filters.to) query = query.lte("business_date", filters.to);
+      if (filters.party) query = query.eq("party_id", filters.party);
       if (filters.kind) query = query.eq("kind", filters.kind);
       const term = filters.search
         ?.trim()

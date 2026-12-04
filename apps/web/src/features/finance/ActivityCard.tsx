@@ -1,35 +1,25 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "../../components/Icon";
-import { Button, Card } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { useFinanceCopy } from "./copy";
 import type { Activity } from "./model";
+import { BillActions } from "./BillActions";
 import { Money } from "./shared";
 
-export function ActivityCard({ row }: { row: Activity }) {
+export function ActivityCard({
+  row,
+  currentBalance = false,
+}: {
+  row: Activity;
+  currentBalance?: boolean;
+}) {
   const { label, locale } = useFinanceCopy();
-  const [feedback, setFeedback] = useState("");
   const trade = row.kind === "sale" || row.kind === "purchase";
-  const paid = row.original_paid_paise;
+  const paid = currentBalance ? row.paid_paise : row.original_paid_paise;
   const path = `/bills/${row.id}`;
   const title =
     row.party_name ??
     (row.kind === "sale" ? label("walkInLabel") : label(row.kind));
   const l = (en: string, ta: string) => (locale === "ta" ? ta : en);
-
-  async function shareLink() {
-    const url = new URL(path, window.location.origin).href;
-    try {
-      if (typeof navigator.share === "function") await navigator.share({ url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setFeedback(l("Link copied", "இணைப்பு நகலெடுக்கப்பட்டது"));
-      }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        setFeedback(l("Unable to share this link", "இணைப்பைப் பகிர முடியவில்லை"));
-    }
-  }
 
   return (
     <Card className="home-activity-card">
@@ -43,21 +33,13 @@ export function ActivityCard({ row }: { row: Activity }) {
             <span>KB-{row.posting_number}</span>
           </div>
         </div>
-        <div className="home-activity-controls">
-          <Button
-            aria-label={l("Share bill link", "பில் இணைப்பைப் பகிர்க")}
-            onClick={() => void shareLink()}
-          >
-            <Icon name="share" />
-          </Button>
-          <Link className="button" aria-label={label("billDetails")} to={path}>
-            <Icon name="more" />
-          </Link>
-        </div>
+        <BillActions row={row} />
       </div>
       <p className="home-activity-date">
         <time dateTime={row.business_date}>{row.business_date}</time>
-        {row.status === "reversed" && <> · {label("reversed")}</>}
+        {(currentBalance || row.status === "reversed") && (
+          <> · {label(row.status)}</>
+        )}
       </p>
       <dl className={`home-activity-amounts ${trade ? "home-trade" : ""}`}>
         <div>
@@ -73,9 +55,19 @@ export function ActivityCard({ row }: { row: Activity }) {
               <dd>{paid == null ? "—" : <Money value={paid} />}</dd>
             </div>
             <div>
-              <dt>{l("Balance at entry", "பதிவின்போதைய நிலுவை")}</dt>
+              <dt>
+                {currentBalance
+                  ? label("pending")
+                  : l("Balance at entry", "பதிவின்போதைய நிலுவை")}
+              </dt>
               <dd>
-                {paid == null ? (
+                {currentBalance ? (
+                  row.outstanding_paise == null ? (
+                    "—"
+                  ) : (
+                    <Money value={row.outstanding_paise} />
+                  )
+                ) : paid == null ? (
                   "—"
                 ) : (
                   <Money
@@ -100,8 +92,6 @@ export function ActivityCard({ row }: { row: Activity }) {
           </div>
         )}
       </dl>
-      {feedback && <p role="status">{feedback}</p>}
     </Card>
   );
 }
-

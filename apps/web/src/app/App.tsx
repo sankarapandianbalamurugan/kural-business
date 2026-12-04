@@ -132,6 +132,18 @@ export function App({
                 />
               }
             >
+              {services?.catalog && (
+                <Route
+                  path="/recycle-bin"
+                  element={
+                    <PartiesPage
+                      service={services.catalog}
+                      finance={services.finance}
+                      recycle
+                    />
+                  }
+                />
+              )}
               {sections.map((section) => (
                 <Route
                   key={section.key}

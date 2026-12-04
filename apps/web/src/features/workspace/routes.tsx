@@ -1,9 +1,17 @@
+import { LogoutDialog } from "../auth/routes";
 import { useVoiceCopy } from "../voice/copy";
 import { FinanceLinks } from "../finance/Reports";
 import { useFinanceCopy } from "../finance/copy";
 import { entryKinds } from "../finance/model";
-import { useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useRef, useState } from "react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useBeforeUnload,
+} from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Button, Card, Dialog } from "../../components/ui";
 import { useLocale } from "../../i18n/locale";
@@ -20,14 +28,39 @@ export function WorkspaceShell({
 }) {
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
-  const { pathname } = useLocation();
-  const { locale, changeLocale, t } = useLocale();
+  const { pathname, search, key } = useLocation();
+  const dirty = useRef<string | null>(null);
+  const { locale, t } = useLocale();
+  const leaveMessage =
+    locale === "ta"
+      ? "சேமிக்காத மாற்றங்கள் இழக்கப்படலாம். வெளியேறவா?"
+      : "Leave this form? Unsaved changes may be lost.";
+  useBeforeUnload((event) => {
+    if (dirty.current === key && document.querySelector("main form")) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+  function allowLeave() {
+    return (
+      dirty.current !== key ||
+      !document.querySelector("main form") ||
+      window.confirm(leaveMessage)
+    );
+  }
+  const navigate = useNavigate();
+  const secondary = !sections.some((section) => section.path === pathname);
+  const activeForm =
+    pathname.startsWith("/transactions/") ||
+    new URLSearchParams(search).has("form");
+  const party = new URLSearchParams(search).get("party");
   const { activeBusiness } = useBusiness();
   const [actionsOpen, setActionsOpen] = useState(false);
   const financialActions =
     finance &&
     (["/", "/parties", "/bills"].includes(pathname) ||
-      (voice && pathname === "/items"));
+      pathname === "/items" ||
+      /^\/bills\/[^/]+$/.test(pathname));
   const canPost =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   return (
@@ -39,18 +72,49 @@ export function WorkspaceShell({
             : "site-header reference-header"
         }
       >
-        <Link className="active-shop" to="/businesses">
+        {secondary && (
+          <Button
+            title={t.back}
+            aria-label={t.back}
+            onClick={() => {
+              if (!allowLeave()) return;
+              if (window.history.state?.idx > 0) navigate(-1);
+              else
+                navigate(
+                  pathname.startsWith("/bills/") ||
+                    pathname.startsWith("/transactions/")
+                    ? "/bills"
+                    : "/more",
+                );
+            }}
+          >
+            <Icon name="back" />
+          </Button>
+        )}
+        <Link
+          className="active-shop"
+          to="/businesses"
+          onClick={(event) => {
+            if (!allowLeave()) event.preventDefault();
+          }}
+        >
           <strong>{activeBusiness?.name}</strong>
           <Icon name="chevron" />
         </Link>
-        <Button onClick={() => changeLocale(locale === "en" ? "ta" : "en")}>
-          {t.switchLanguage}
-        </Button>
       </header>
-      <main className={pathname === "/" ? undefined : "reference-workspace"}>
+      <main
+        className={pathname === "/" ? undefined : "reference-workspace"}
+        onChangeCapture={(event) => {
+          if (
+            event.target instanceof HTMLElement &&
+            event.target.closest("form")
+          )
+            dirty.current = key;
+        }}
+      >
         <Outlet />
       </main>
-      {(!finance || (financialActions && canPost)) && (
+      {!activeForm && (!finance || (financialActions && canPost)) && (
         <Button
           primary
           className="floating-action"
@@ -65,7 +129,14 @@ export function WorkspaceShell({
       )}
       <nav className="dock" aria-label={t.navigation}>
         {sections.map(({ key, path }) => (
-          <NavLink key={key} to={path} end>
+          <NavLink
+            key={key}
+            to={path}
+            end
+            onClick={(event) => {
+              if (!allowLeave()) event.preventDefault();
+            }}
+          >
             <Icon name={key} />
             <span>{t[key]}</span>
           </NavLink>
@@ -102,7 +173,7 @@ export function WorkspaceShell({
                   <Link
                     className={kind === "sale" ? "button primary" : "button"}
                     key={kind}
-                    to={`/transactions/new/${kind}`}
+                    to={`/transactions/new/${kind}${kind === "sale" && party ? "?party=" + encodeURIComponent(party) : ""}`}
                     onClick={() => setActionsOpen(false)}
                   >
                     {label(kind)}
@@ -153,6 +224,7 @@ export function WorkspacePage({
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
+  const [logout, setLogout] = useState(false);
   if (section.key === "more") {
     return (
       <section className="reference-more">
@@ -205,6 +277,9 @@ export function WorkspacePage({
               <MenuLink to="/finance/reports" icon="bills">
                 {label("reports")}
               </MenuLink>
+              <MenuLink to="/finance/report-details?report=alerts" icon="items">
+                {label("stockAlerts")}
+              </MenuLink>
             </Card>
             <FinanceLinks />
           </>
@@ -232,9 +307,20 @@ export function WorkspacePage({
               {locale === "ta" ? "தனியுரிமை" : "Privacy Policy"}
             </MenuLink>
           )}
-          <MenuLink to="/logout" icon="outgoing">
-            {t.logout}
+          <MenuLink to="/recycle-bin" icon="trash">
+            {locale === "ta" ? "மீட்புப் பெட்டி" : "Recycle Bin"}
           </MenuLink>
+          <Button
+            className="reference-menu-row reference-logout"
+            onClick={() => setLogout(true)}
+          >
+            <span className="reference-menu-icon">
+              <Icon name="outgoing" />
+            </span>
+            <strong>{t.logout}</strong>
+            <Icon name="chevron" />
+          </Button>
+          {logout && <LogoutDialog onDismiss={() => setLogout(false)} />}
         </Card>
       </section>
     );

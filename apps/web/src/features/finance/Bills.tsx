@@ -13,6 +13,9 @@ import {
   type Period,
   type TransactionKind,
 } from "./model";
+import { ActivityCard } from "./ActivityCard";
+import { BillActions } from "./BillActions";
+import { ExportBills } from "./ExportBills";
 import type { BillCursor, FinanceService } from "./service";
 import {
   ActivityHeading,
@@ -91,7 +94,15 @@ export function BillsPage({ service }: { service: FinanceService }) {
   const last = bills.at(-1);
   return (
     <section className="finance-page bills-page">
-      <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
+      <div className="catalog-title">
+        <h1>{label(kind === "expense" ? "expenseHistory" : "bills")}</h1>
+        <ExportBills
+          service={service}
+          shop={business}
+          filters={{ kind, from, to, search }}
+          disabled={invalid}
+        />
+      </div>
       <Search
         value={search}
         change={setSearch}
@@ -159,36 +170,7 @@ export function BillsPage({ service }: { service: FinanceService }) {
               <ul className="finance-bills">
                 {bills.map((bill) => (
                   <li key={bill.id}>
-                    <Card className="bill-record">
-                      <div className="finance-bill-heading">
-                        <Link to={`/bills/${bill.id}`}>
-                          <strong>
-                            {bill.party_name ??
-                              (bill.kind === "sale"
-                                ? label("walkInLabel")
-                                : label(bill.kind))}
-                          </strong>
-                          <span className="reference-bill-meta">
-                            <span
-                              className="reference-bill-kind"
-                              data-kind={bill.kind}
-                            >
-                              {label(bill.kind)}
-                            </span>
-                            <span>KB-{bill.posting_number}</span>
-                          </span>
-                          <time dateTime={bill.business_date}>
-                            {bill.business_date}
-                          </time>
-                        </Link>
-                        <span
-                          className={`finance-tag finance-tag--${bill.status}`}
-                        >
-                          {label(bill.status)}
-                        </span>
-                      </div>
-                      <BillAmounts bill={bill} />
-                    </Card>
+                    <ActivityCard row={bill} currentBalance />
                   </li>
                 ))}
               </ul>
@@ -257,7 +239,10 @@ export function BillDetails({
   const data = records.rows[0];
   return (
     <section className="finance-page bills-page">
-      <h1>{label("billDetails")}</h1>
+      <div className="catalog-title">
+        <h1>{label("billDetails")}</h1>
+        {data && <BillActions row={data.transaction} invoice={invoices} />}
+      </div>
       <RecordsState status={records.status} retry={records.reload} />
       {records.status === "ready" && data && (
         <Card>
@@ -271,11 +256,6 @@ export function BillDetails({
               {label(data.transaction.status)}
             </span>
           </div>
-          {invoices && data.transaction.kind === "sale" && (
-            <Link className="button" to={`/bills/${id}/invoice`}>
-              {label("salesInvoice")}
-            </Link>
-          )}
           <BillAmounts bill={data.transaction} />
           <Summary
             rows={[
