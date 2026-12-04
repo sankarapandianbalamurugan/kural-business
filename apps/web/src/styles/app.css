@@ -851,3 +851,25 @@ main:has(.catalog-page) ~ .floating-action[aria-expanded] {
   padding: var(--space-3);
   border-radius: var(--input-radius);
 }
+
+.access-screen > .card {
+  border-top: 4px solid var(--lime);
+}
+.access-brand strong {
+  font-weight: 750;
+}
+.access-screen .access-options {
+  align-items: stretch;
+}
+.access-screen .field:focus-within {
+  color: var(--success);
+}
+.access-screen .access-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.access-screen .business-list button {
+  text-align: start;
+  border-radius: var(--input-radius);
+}
