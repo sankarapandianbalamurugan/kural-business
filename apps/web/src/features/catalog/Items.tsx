@@ -464,47 +464,80 @@ export function ItemsPage({
         <>
           {visible.length ? (
             <ul className="catalog-list reference-items">
-              {visible.map((row) => (
-                <li key={row.id}>
-                  <Card>
-                    <button
-                      className="catalog-row item-row"
-                      onClick={() => {
-                        reset();
-                        setSelected(row.id);
-                      }}
-                    >
-                      <span className="reference-item-identity">
-                        <strong>{row.name}</strong>
-                        <small>
-                          {row.unit} ·{" "}
-                          {finance
-                            ? stock.status === "ready"
-                              ? (stock.rows.find(
-                                  (balance) => balance.item_id === row.id,
-                                )?.quantity_thousandths ?? 0) / 1000
-                              : "—"
-                            : label("stockPending")}
-                        </small>
-                      </span>
-                      <span className="reference-item-prices">
-                        <span>
-                          <small>{label("sale")}</small>
-                          <strong>
-                            {formatMoney(finalPrice(row, "sale"), locale)}
-                          </strong>
+              {visible.map((row) => {
+                const quantity =
+                  finance && stock.status === "ready"
+                    ? (stock.rows.find((balance) => balance.item_id === row.id)
+                        ?.quantity_thousandths ?? 0)
+                    : null;
+                const level =
+                  quantity === null
+                    ? null
+                    : quantity === 0
+                      ? "out"
+                      : row.low_stock_thousandths != null &&
+                          quantity <= row.low_stock_thousandths
+                        ? "low"
+                        : "in";
+                const status =
+                  level === "out"
+                    ? locale === "ta"
+                      ? "இருப்பு இல்லை"
+                      : "Out of stock"
+                    : level === "low"
+                      ? locale === "ta"
+                        ? "குறைந்த இருப்பு"
+                        : "Low stock"
+                      : locale === "ta"
+                        ? "இருப்பில் உள்ளது"
+                        : "In stock";
+                return (
+                  <li key={row.id}>
+                    <Card>
+                      <button
+                        className="catalog-row item-row"
+                        onClick={() => {
+                          reset();
+                          setSelected(row.id);
+                        }}
+                      >
+                        <span className="reference-item-identity">
+                          <span className="reference-item-label">
+                            <strong>{row.name}</strong>
+                            {level && (
+                              <span
+                                className="reference-stock-tag"
+                                data-stock={level}
+                              >
+                                {status}
+                              </span>
+                            )}
+                          </span>
+                          <small>
+                            {finance
+                              ? `${label("stock")}: ${quantity === null ? "—" : quantity / 1000} ${row.unit}`
+                              : label("stockPending")}
+                          </small>
                         </span>
-                        <span>
-                          <small>{label("purchase")}</small>
-                          <strong>
-                            {formatMoney(finalPrice(row, "purchase"), locale)}
-                          </strong>
+                        <span className="reference-item-prices">
+                          <span>
+                            <small>{label("sale")}</small>
+                            <strong>
+                              {formatMoney(finalPrice(row, "sale"), locale)}
+                            </strong>
+                          </span>
+                          <span>
+                            <small>{label("purchase")}</small>
+                            <strong>
+                              {formatMoney(finalPrice(row, "purchase"), locale)}
+                            </strong>
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  </Card>
-                </li>
-              ))}
+                      </button>
+                    </Card>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <Card>

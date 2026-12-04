@@ -580,7 +580,7 @@ const rpc = (name, body, expected = 200) =>
     const expenseUrl = page.url();
     await page.goto(ui + "/bills?type=expense");
     await heading("Expense history").waitFor();
-    await page.getByText(/KB-.*Expense/).waitFor();
+    await page.getByRole("link", { name: /Expense.*KB-/ }).first().waitFor();
     await snap("20-expense-history-mobile");
     await page.goto(expenseUrl);
     await page.getByRole("link", { name: "Reverse transaction" }).click();
