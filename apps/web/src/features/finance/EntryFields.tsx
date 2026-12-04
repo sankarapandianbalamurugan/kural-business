@@ -39,6 +39,7 @@ function LineFields({
   items,
   stock,
   side,
+  onCreate,
   change,
   remove,
   total,
@@ -49,6 +50,7 @@ function LineFields({
   items: Item[];
   stock: Stock[];
   side: "sale" | "purchase";
+  onCreate(name: string): void;
   change(value: EntryLine): void;
   remove?: () => void;
   total?: string | number;
@@ -79,6 +81,7 @@ function LineFields({
         selected={item && itemChoice(item)}
         choices={items.map(itemChoice)}
         search={catalog.searchItems ? find : undefined}
+        onCreate={onCreate}
         onSelect={(choice) => select(choice?.id ?? "")}
       />
       {item && (
@@ -171,6 +174,7 @@ export function EntryFields({
   catalog,
   shop,
   estimate,
+  createItem,
   change,
 }: {
   kind: EntryKind;
@@ -179,6 +183,7 @@ export function EntryFields({
   catalog: CatalogService;
   shop: string;
   estimate?: Quote;
+  createItem(index: number, name: string): void;
   change(value: Draft): void;
 }) {
   const { label } = useFinanceCopy();
@@ -394,6 +399,7 @@ export function EntryFields({
               line={line}
               catalog={catalog}
               shop={shop}
+              onCreate={(name) => createItem(index, name)}
               total={estimate?.lines[index]?.total_paise}
               items={options.items}
               stock={options.stock}

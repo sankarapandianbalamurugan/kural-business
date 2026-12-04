@@ -8,11 +8,13 @@ export function SearchChoice({
   choices,
   search,
   onSelect,
+  onCreate,
 }: {
   label: string;
   selected?: Choice;
   choices: Choice[];
   search?: (term: string, signal: AbortSignal) => Promise<Choice[]>;
+  onCreate?(name: string): void;
   onSelect(choice: Choice | undefined): void;
 }) {
   const { locale } = useFinanceCopy();
@@ -58,7 +60,12 @@ export function SearchChoice({
     setQuery(null);
   }
   return (
-    <div className="reference-search-choice">
+    <div
+      className="reference-search-choice"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setQuery(null);
+      }}
+    >
       <label className="field">
         {label}
         <input
@@ -77,7 +84,6 @@ export function SearchChoice({
             setStatus("ready");
             setActive(0);
           }}
-          onBlur={() => setQuery(null)}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -107,6 +113,10 @@ export function SearchChoice({
               e.preventDefault();
               if (status === "ready" && matches[active])
                 select(matches[active]);
+              else if (status === "ready" && query?.trim() && onCreate) {
+                onCreate(query.trim());
+                setQuery(null);
+              }
             }
           }}
         />
@@ -145,6 +155,21 @@ export function SearchChoice({
                 </li>
               ))}
           </ul>
+          {status === "ready" &&
+            !matches.length &&
+            query?.trim() &&
+            onCreate && (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onCreate(query.trim());
+                  setQuery(null);
+                }}
+              >
+                {locale === "ta" ? "புதிய பொருளைச் சேர்க்கவும்" : "Create new item"}
+              </button>
+            )}
           {selected && (
             <button
               type="button"

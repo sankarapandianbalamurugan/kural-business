@@ -203,6 +203,53 @@ const rpc = (name, body, expected = 200) =>
     await input("Display name").fill("QA Owner");
     await button("Save profile").click();
     await page.getByText("Saved.", { exact: true }).waitFor();
+    stage = "inline catalog creation and unsaved browser Back";
+    await page.goto(ui + "/bills");
+    await page.locator(".floating-action").click();
+    await page.getByRole("link", { name: "Add Purchase", exact: true }).click();
+    const newItem = "Inline QA " + randomUUID().slice(0, 8);
+    await page
+      .getByRole("combobox", { name: "Item", exact: true })
+      .fill(newItem);
+    await button("Create new item").click();
+    const itemDialog = page.getByRole("dialog", { name: "Add New Item" });
+    await itemDialog.getByLabel("Unit", { exact: true }).fill("Bag");
+    await itemDialog.locator('[name="salePrice"]').fill("25");
+    await itemDialog.locator('[name="purchasePrice"]').fill("20");
+    await snap("v0203-inline-item");
+    await itemDialog
+      .getByRole("button", { name: "Save item and use it" })
+      .click();
+    await itemDialog.waitFor({ state: "hidden" });
+    assert.match(
+      await page
+        .getByRole("combobox", { name: "Item", exact: true })
+        .inputValue(),
+      /Inline QA/,
+    );
+    await input("Quantity").fill("3");
+    const browserBack = page.waitForEvent("dialog", {
+      predicate: (dialog) => dialog.type() === "confirm",
+    });
+    await page.evaluate(() => history.back());
+    const warning = await browserBack;
+    assert.match(warning.message(), /Unsaved changes/);
+    await warning.dismiss();
+    assert.equal(await input("Quantity").inputValue(), "3");
+    const catalogRows = await call(
+      "/rest/v1/items?select=id&business_id=eq." + shop + "&name=eq." + newItem,
+    );
+    assert.equal(catalogRows.length, 1);
+    const newStockRows = await call(
+      "/rest/v1/financial_inventory_balances?business_id=eq." +
+        shop +
+        "&item_id=eq." +
+        catalogRows[0].id,
+    );
+    assert.ok(
+      newStockRows.length === 0 ||
+        Number(newStockRows[0].quantity_thousandths) === 0,
+    );
     stage = "quick actions and financial workflow";
     for (const path of ["", "parties", "bills"]) {
       await page.goto(ui + "/" + path);
@@ -630,7 +677,7 @@ const rpc = (name, body, expected = 200) =>
     await page.goto(expenseUrl);
     await button("Transaction options").click();
     await button("Edit").click();
-    await page.getByText(/Reverse the original first/).waitFor();
+    await page.getByText(/Prepare a replacement draft first/).waitFor();
     await page.keyboard.press("Escape");
     await button("Transaction options").click();
     await button("Delete").click();
@@ -779,6 +826,48 @@ const rpc = (name, body, expected = 200) =>
       );
     }
     await language("en");
+    stage = "guided correction and separate replacement after reload";
+    await entry("expense");
+    await input("Amount (₹)").fill("123");
+    await review();
+    await confirm();
+    await page.getByRole("link", { name: "View bill" }).click();
+    const originalBill = page.url();
+    const originalId = originalBill.split("/").at(-1);
+    await button("Transaction options").click();
+    await button("Edit").click();
+    await page.getByRole("link", { name: "Prepare replacement" }).click();
+    await button("Continue").click();
+    assert.equal(await input("Amount (₹)").inputValue(), "123");
+    await input("Amount (₹)").fill("124");
+    await snap("v0203-replacement-draft");
+    await button("Save replacement draft and review reversal").click();
+    await input("Reason for reversal").fill("Correct the recorded amount");
+    await review();
+    await confirm();
+    await page.reload();
+    await heading("Transaction posted").waitFor();
+    await button("Continue").click();
+    assert.equal(await input("Amount (₹)").inputValue(), "124");
+    await review();
+    await snap("v0203-replacement-review");
+    await confirm();
+    const replacementLink = await page
+      .getByRole("link", { name: "View bill" })
+      .getAttribute("href");
+    const [originalRow] = await call(
+      "/rest/v1/financial_activity?id=eq." + originalId,
+    );
+    const [replacementRow] = await call(
+      "/rest/v1/financial_activity?id=eq." + replacementLink.split("/").at(-1),
+    );
+    assert.equal(originalRow.status, "reversed");
+    assert.equal(originalRow.total_paise, 12300);
+    assert.equal(replacementRow.total_paise, 12400);
+    await page.goto(originalBill);
+    await button("Transaction options").click();
+    await page.getByRole("link", { name: "View posted replacement" }).waitFor();
+    await page.keyboard.press("Escape");
     await page.getByRole("link", { name, exact: true }).click();
     await button(secondName).click();
     await page.goto(details);

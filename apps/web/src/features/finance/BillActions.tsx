@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Button, Dialog } from "../../components/ui";
+import { useSession } from "../auth/session";
+import { correctionKey, readCorrection } from "./correction";
 import { useBusiness } from "../businesses/context";
 import { formatMoney } from "../catalog/model";
 import { useFinanceCopy } from "./copy";
@@ -29,6 +31,11 @@ export function BillActions({
   const duplicable =
     writable &&
     ["sale", "purchase", "expense", "collection", "payment"].includes(row.kind);
+  const { state } = useSession();
+  const saved =
+    writable && state.status === "authenticated" && activeBusiness
+      ? readCorrection(correctionKey(state.userId, activeBusiness.id, row.id))
+      : null;
   const l = (en: string, ta: string) => (locale === "ta" ? ta : en);
   const options = l("Transaction options", "பரிவர்த்தனை விருப்பங்கள்");
   const path = `/bills/${row.id}`;
@@ -159,13 +166,35 @@ export function BillActions({
                 )}
               </p>
             )}
+            {saved?.replacement && (
+              <Link
+                className="button"
+                to={`/bills/${saved.replacement}`}
+                onClick={() => setOpened(false)}
+              >
+                {l("View posted replacement", "மாற்றுப் பதிவைக் காண்க")}
+              </Link>
+            )}
+            {saved?.payload && (row.reversed_by || reversible) && (
+              <Link
+                className="button"
+                onClick={() => setOpened(false)}
+                to={
+                  row.reversed_by
+                    ? `/transactions/new/${row.kind}?duplicate=${row.id}&correction=${row.id}&replace=1`
+                    : `/transactions/new/reversal?original=${row.id}&correction=${row.id}`
+                }
+              >
+                {l("Resume correction", "திருத்தத்தைத் தொடர்க")}
+              </Link>
+            )}
             {correction && (
               <div className="correction-note">
                 <p>
                   {correction === "edit"
                     ? l(
-                        "Reverse the original first. After the reversal posts, use Duplicate on the original to review and post a separate replacement.",
-                        "முதலில் அசல் பதிவைத் திருப்பவும். பின்னர் அசல் பதிவின் நகலை உருவாக்கி புதிய பதிவைச் சரிபார்க்கவும்.",
+                        "Prepare a replacement draft first. Review and confirm the reversal and the replacement separately.",
+                        "முதலில் மாற்று வரைவினைத் தயாரிக்கவும். திருப்புதலையும் மாற்றுப் பதிவையும் தனித்தனியாக உறுதிசெய்க.",
                       )
                     : l(
                         "The original stays in history. Enter a reason and review the reversal before confirming.",
@@ -175,9 +204,15 @@ export function BillActions({
                 <Link
                   className="button primary"
                   onClick={() => setOpened(false)}
-                  to={`/transactions/new/reversal?original=${row.id}`}
+                  to={
+                    correction === "edit"
+                      ? `/transactions/new/${row.kind}?duplicate=${row.id}&correction=${row.id}`
+                      : `/transactions/new/reversal?original=${row.id}`
+                  }
                 >
-                  {label("reverse")}
+                  {correction === "edit"
+                    ? l("Prepare replacement", "மாற்று வரைவு தயாரி")
+                    : label("reverse")}
                 </Link>
               </div>
             )}

@@ -1,8 +1,18 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
+import { correctionKey, readCorrection, writeCorrection } from "./correction";
+import { CreateItemDialog } from "../catalog/CreateItemDialog";
+import type { SettingsService } from "../settings/service";
 import { importDraft } from "../catalog/OpeningStockImport";
 import { parsePaise } from "../../domain/amounts";
 import { useVoiceCopy } from "../voice/copy";
 import { financeVoiceDraft, voiceHandoff, voiceTarget } from "../voice/handoff";
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   Link,
   Navigate,
@@ -22,9 +32,11 @@ import { EntryFields, type Options } from "./EntryFields";
 import {
   draftFromWire,
   blankLine,
+  catalogueLine,
   entryKinds,
   newDraft,
   wireDraft,
+  type Activity,
   type Attempt,
   type EntryKind,
   type Submission,
@@ -182,6 +194,8 @@ function Editor({
   original,
   service,
   catalog,
+  settings,
+  correction,
 }: {
   initialKind: EntryKind;
   initialDraft?: ReturnType<typeof newDraft>;
@@ -191,6 +205,15 @@ function Editor({
   original: string;
   service: FinanceService;
   catalog: CatalogService;
+  settings?: SettingsService;
+  correction?: {
+    key: string;
+    id: string;
+    step: "prepare" | "reverse" | "replace";
+    reference: string;
+    nextKind: EntryKind;
+    originalRow: Activity;
+  };
 }) {
   const { label, t, locale } = useFinanceCopy();
   const navigate = useNavigate();
@@ -201,6 +224,10 @@ function Editor({
   const [draft, setDraft] = useState(
     () => initialDraft ?? { ...newDraft(), original },
   );
+  const [creation, setCreation] = useState<{
+    index: number;
+    name: string;
+  } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -212,6 +239,21 @@ function Editor({
   const initial = useRecords(loadSubmission);
   const recovery = submission ?? initial.rows[0];
   const [pending, setPending] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const l = (en: string, ta: string) => (locale === "ta" ? ta : en);
+  useEffect(() => {
+    if (correction?.step !== "replace" || recovery?.state !== "posted") return;
+    const saved = readCorrection(correction.key);
+    if (saved?.request !== recovery.request) return;
+    try {
+      writeCorrection(correction.key, {
+        payload: null,
+        replacement: recovery.result.id,
+      });
+    } catch {
+      // The server receipt remains available even when local storage is unavailable.
+    }
+  }, [correction, recovery]);
   const [notice, setNotice] = useState<
     | "invalid"
     | "insufficient"
@@ -307,7 +349,21 @@ function Editor({
     event.preventDefault();
     if (busy.current) return;
     try {
-      void getReview(wireDraft(kind, draft));
+      const payload = wireDraft(kind, draft);
+      if (correction?.step === "prepare") {
+        try {
+          writeCorrection(correction.key, { payload });
+        } catch {
+          setStorageError(true);
+          return;
+        }
+        markFormSaved(event.currentTarget);
+        navigate(
+          `/transactions/new/reversal?original=${correction.id}&correction=${correction.id}`,
+        );
+        return;
+      }
+      void getReview(payload);
     } catch {
       setNotice("invalid");
     }
@@ -332,12 +388,32 @@ function Editor({
         attempt ??
         (review
           ? {
-              request: crypto.randomUUID(),
+              request:
+                (correction?.step === "replace"
+                  ? readCorrection(correction.key)?.request
+                  : undefined) ?? crypto.randomUUID(),
               payload: review.payload,
               confirmation: review.quote.confirmation,
             }
           : null);
       if (!envelope || recovery?.state !== "none") return;
+      if (correction?.step === "replace") {
+        const saved = readCorrection(correction.key);
+        if (!saved?.payload) {
+          setStorageError(true);
+          return;
+        }
+        try {
+          writeCorrection(correction.key, {
+            ...saved,
+            payload: envelope.payload,
+            request: envelope.request,
+          });
+        } catch {
+          setStorageError(true);
+          return;
+        }
+      }
       setAttempt(envelope);
       const staged = await service.stage(
         business,
@@ -371,7 +447,32 @@ function Editor({
         setKind(initialKind);
         setDraft(initialDraft ?? { ...newDraft(), original });
         options.reload();
+        if (
+          correction?.step === "reverse" &&
+          outcome.result.kind === "reversal"
+        ) {
+          const target = await service.detail(
+            business,
+            correction.id,
+            AbortSignal.timeout(15000),
+          );
+          if (target.transaction.reversed_by !== outcome.result.id) return;
+          navigate(
+            `/transactions/new/${correction.nextKind}?duplicate=${correction.id}&correction=${correction.id}&replace=1`,
+          );
+        }
         return;
+      }
+      if (correction?.step === "replace") {
+        const saved = readCorrection(correction.key);
+        if (saved?.request === outcome.request) {
+          try {
+            writeCorrection(correction.key, { payload: outcome.payload });
+          } catch {
+            setStorageError(true);
+            return;
+          }
+        }
       }
       const draftKind = entryKind(outcome.payload, rows?.parties ?? []);
       setKind(draftKind);
@@ -476,8 +577,24 @@ function Editor({
     acceptedTotal !== review.quote.confirmation;
   if (review)
     return (
-      <section className="finance-page transaction-page">
+      <section className="finance-page transaction-page" data-unsaved-review>
         <h1>{label("review")}</h1>
+        {storageError && (
+          <p role="alert">
+            {l(
+              "Draft storage is unavailable. The replacement was not submitted.",
+              "வரைவு சேமிப்பு கிடைக்கவில்லை. மாற்றுப் பதிவு அனுப்பப்படவில்லை.",
+            )}
+          </p>
+        )}
+        {correction?.step === "replace" && (
+          <p>
+            {l(
+              "Review this replacement separately. The original is already reversed.",
+              "அசல் பதிவு திருப்பப்பட்டது. மாற்றுப் பதிவைத் தனியாகச் சரிபார்க்கவும்.",
+            )}
+          </p>
+        )}
         <Card className="transaction-review">
           {notice && <p role="alert">{label(notice)}</p>}
           <ReviewCard
@@ -538,6 +655,70 @@ function Editor({
   return (
     <section className="finance-page transaction-page">
       <h1>{label(kind)}</h1>
+      {correction && (
+        <Card>
+          <p>
+            <Link to={`/bills/${correction.id}`}>{correction.reference}</Link>
+          </p>
+          <p>
+            {correction.originalRow.party_name ?? label("noParty")} ·{" "}
+            {correction.originalRow.business_date} ·{" "}
+            <Money value={correction.originalRow.total_paise} />
+          </p>
+          <p>
+            {correction.step === "prepare"
+              ? l(
+                  "Prepare the replacement first. The original remains posted until you review and confirm a separate reversal.",
+                  "முதலில் மாற்றுப் பதிவைத் தயாரிக்கவும். திருப்புதலை உறுதிசெய்யும் வரை அசல் பதிவு தொடரும்.",
+                )
+              : correction.step === "reverse"
+                ? l(
+                    "The replacement draft is saved in this tab. Review and confirm the reversal before posting the replacement.",
+                    "மாற்று வரைவு இந்தத் தாவலில் சேமிக்கப்பட்டுள்ளது. முதலில் திருப்புதலை உறுதிசெய்க.",
+                  )
+                : l(
+                    "Reversal posted. Review and confirm the replacement separately.",
+                    "திருப்புதல் பதிவு செய்யப்பட்டது. மாற்றுப் பதிவைத் தனியாக உறுதிசெய்க.",
+                  )}
+          </p>
+        </Card>
+      )}
+      {storageError && (
+        <p role="alert">
+          {l(
+            "Draft storage is unavailable. The correction has not advanced.",
+            "வரைவு சேமிப்பு கிடைக்கவில்லை. திருத்தம் தொடரவில்லை.",
+          )}
+        </p>
+      )}
+      {creation && (
+        <CreateItemDialog
+          name={creation.name}
+          shop={business}
+          catalog={catalog}
+          settings={settings}
+          close={() => {
+            options.reload();
+            setCreation(null);
+          }}
+          created={(item) => {
+            setDraft((current) => ({
+              ...current,
+              lines: current.lines.map((line, index) =>
+                index === creation.index
+                  ? catalogueLine(
+                      item,
+                      kind === "sale" ? "sale" : "purchase",
+                      line.quantity,
+                    )
+                  : line,
+              ),
+            }));
+            options.reload();
+            setCreation(null);
+          }}
+        />
+      )}
       <RecordsState status={options.status} retry={options.reload} />
       {options.status === "ready" && rows && (
         <Card className="transaction-form">
@@ -549,6 +730,7 @@ function Editor({
                 options={rows}
                 catalog={catalog}
                 shop={business}
+                createItem={(index, name) => setCreation({ index, name })}
                 estimate={estimateQuote}
                 change={setDraft}
               />
@@ -579,11 +761,16 @@ function Editor({
                 <Button primary type="submit" className="access-submit">
                   {pending
                     ? t.working
-                    : locale === "en" && kind === "sale"
-                      ? "Review Sale"
-                      : locale === "en" && kind === "purchase"
-                        ? "Review Purchase"
-                        : label("review")}
+                    : correction?.step === "prepare"
+                      ? l(
+                          "Save replacement draft and review reversal",
+                          "மாற்று வரைவைக் காத்து திருப்புதலைச் சரிபார்",
+                        )
+                      : locale === "en" && kind === "sale"
+                        ? "Review Sale"
+                        : locale === "en" && kind === "purchase"
+                          ? "Review Purchase"
+                          : label("review")}
                 </Button>
               </div>
             </fieldset>
@@ -594,12 +781,30 @@ function Editor({
   );
 }
 
+function useCorrectionSource(
+  service: FinanceService,
+  shop: string,
+  id: string,
+) {
+  return useRecords(
+    useCallback(
+      async (signal: AbortSignal) => {
+        if (!id || !shop) return [];
+        return [await service.detail(shop, id, signal)];
+      },
+      [id, shop, service],
+    ),
+  );
+}
+
 export function TransactionPage({
   service,
   catalog,
+  settings,
 }: {
   service: FinanceService;
   catalog: CatalogService;
+  settings?: SettingsService;
 }) {
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
@@ -671,6 +876,47 @@ export function TransactionPage({
       [duplicate, duplicateShop, kind, service],
     ),
   );
+  const correctionId = params.get("correction") ?? "";
+  const key = correctionKey(
+    state.status === "authenticated" ? state.userId : "",
+    duplicateShop,
+    correctionId,
+  );
+  const saved = correctionId ? readCorrection(key) : null;
+  const correctionRecord = useCorrectionSource(
+    service,
+    duplicateShop,
+    correctionId,
+  );
+  const step =
+    kind === "reversal"
+      ? "reverse"
+      : params.has("replace")
+        ? "replace"
+        : "prepare";
+  const source = correctionRecord.rows[0]?.transaction;
+  const loadedCorrection =
+    correctionId && source
+      ? ({
+          key,
+          id: correctionId,
+          step,
+          reference: `KB-${source.posting_number}`,
+          nextKind: source.kind as EntryKind,
+          originalRow: source,
+        } as const)
+      : undefined;
+  let replacementDraft: ReturnType<typeof newDraft> | undefined;
+  if (step !== "reverse" && saved?.payload?.kind === kind) {
+    try {
+      if (saved?.payload) {
+        replacementDraft = draftFromWire(saved.payload);
+        wireDraft(kind, replacementDraft);
+      }
+    } catch {
+      replacementDraft = undefined;
+    }
+  }
   const preselected = params.get("party") ?? "";
   if (
     !entryKinds.includes(kind) ||
@@ -686,11 +932,39 @@ export function TransactionPage({
         <BillsLink />
       </Card>
     );
+  if (correctionId && correctionRecord.status !== "ready")
+    return (
+      <RecordsState
+        status={correctionRecord.status}
+        retry={correctionRecord.reload}
+      />
+    );
+  if (source?.reversed_by && saved?.replacement && step === "replace")
+    return <Navigate to={`/bills/${saved.replacement}`} replace />;
+  if (
+    correctionId &&
+    (!source ||
+      !["sale", "purchase", "expense", "collection", "payment"].includes(
+        source.kind,
+      ) ||
+      (step === "prepare" &&
+        (duplicate !== correctionId || source.reversed_by)) ||
+      (step === "reverse" && (original !== correctionId || !saved?.payload)) ||
+      (step === "replace" &&
+        (!source.reversed_by || !replacementDraft || source.kind !== kind)))
+  )
+    return (
+      <Card>
+        <p role="alert">{label("invalid")}</p>
+        <BillsLink />
+      </Card>
+    );
   if (duplicate && copy.status !== "ready")
     return <RecordsState status={copy.status} retry={copy.reload} />;
   return (
     <Editor
       key={`${state.userId}:${activeBusiness.id}:${kind}:${original}:${location.key}`}
+      correction={loadedCorrection}
       initialKind={kind}
       spokenTotal={
         voice && voiceTarget(voice.draft) === location.pathname
@@ -701,7 +975,8 @@ export function TransactionPage({
       initialDraft={
         voice && voiceTarget(voice.draft) === location.pathname
           ? financeVoiceDraft(voice)
-          : (stockImport ??
+          : (replacementDraft ??
+            stockImport ??
             copy.rows[0] ??
             (preselected ? { ...newDraft(), party: preselected } : undefined))
       }
@@ -709,6 +984,7 @@ export function TransactionPage({
       original={original}
       service={service}
       catalog={catalog}
+      settings={settings}
     />
   );
 }

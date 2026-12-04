@@ -25,7 +25,7 @@ import type { CatalogService } from "./service";
 import { RecordsState, Search } from "./shared";
 import { useRecords } from "./useRecords";
 
-function PriceFields({
+export function PriceFields({
   side,
   item,
   voicePrice,
