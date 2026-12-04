@@ -492,9 +492,6 @@ dialog.sheet {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-main:has(.catalog-page) ~ .floating-action {
-  display: none;
-}
 main fieldset {
   min-width: 0;
 }
@@ -607,9 +604,6 @@ main .catalog-pricing select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-}
-main:has(.catalog-page) ~ .floating-action[aria-expanded] {
-  display: grid;
 }
 @media (max-width: 370px) {
   .finance-grid {
