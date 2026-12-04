@@ -23,5 +23,17 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-7: 28px;
+  --gutter: clamp(16px, 4.5vw, 28px);
+  --workspace-width: 680px;
+  --dock-width: 520px;
+  --control-height: 48px;
+  --font-caption: 0.8125rem;
+  --font-title: clamp(1.625rem, 4vw, 2rem);
+  --font-amount: clamp(1.75rem, 6vw, 2.375rem);
+  --focus: #527b36;
+  --soft-sage: #eaf0e6;
+  --soft-warning: #fcf1d8;
+  --soft-error: #f9e9e9;
   --font: Manrope, "Noto Sans Tamil", system-ui, sans-serif;
 }

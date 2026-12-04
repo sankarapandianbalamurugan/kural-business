@@ -9,11 +9,17 @@ import {
 export function Card({
   children,
   tone = "surface",
+  className,
 }: {
   children: ReactNode;
   tone?: "surface" | "primary" | "sage";
+  className?: string;
 }) {
-  return <section className={`card card--${tone}`}>{children}</section>;
+  return (
+    <section className={`card card--${tone}${className ? ` ${className}` : ""}`}>
+      {children}
+    </section>
+  );
 }
 
 export function Button({
