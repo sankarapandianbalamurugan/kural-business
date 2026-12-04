@@ -114,7 +114,7 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
     }
   }
   return (
-    <section className="finance-page">
+    <section className="finance-page settings-page">
       <h1>{l("Shop settings", "கடை அமைப்புகள்")}</h1>
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{notice}</p>}
@@ -122,141 +122,152 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
         <Card>
           <form onSubmit={save}>
             <fieldset disabled={!owner || saving}>
-              <Field
-                name="name"
-                label={l("Shop name", "கடை பெயர்")}
-                required
-                maxLength={120}
-                defaultValue={data.shop_name}
-              />
-              <Field
-                name="owner"
-                label={l("Owner name", "உரிமையாளர் பெயர்")}
-                required
-                maxLength={100}
-                defaultValue={data.owner_name}
-              />
-              <label className="field">
-                {l("Business category", "வணிக வகை")}
-                <select
-                  aria-label={l("Business category", "வணிக வகை")}
-                  name="category"
-                  defaultValue={data.category}
-                >
-                  {categories.map((category) => (
-                    <option value={category} key={category}>
-                      {t[`category_${category}`]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Field
-                name="phone"
-                type="tel"
-                label={l("Contact number", "தொடர்பு எண்")}
-                defaultValue={data.phone ?? ""}
-              />
-              <Field
-                name="email"
-                type="email"
-                label={l("Email", "மின்னஞ்சல்")}
-                maxLength={254}
-                defaultValue={data.email ?? ""}
-              />
-              <Field
-                name="address"
-                label={l("Address", "முகவரி")}
-                maxLength={300}
-                defaultValue={data.address ?? ""}
-              />
-              <Field
-                name="gstin"
-                label={l("GSTIN (optional)", "GSTIN (விருப்பம்)")}
-                maxLength={15}
-                defaultValue={data.gstin ?? ""}
-              />
-              {data.logo && (
-                <img
-                  src={`data:${data.logo.mime};base64,${data.logo.image_base64}`}
-                  alt={l("Shop logo", "கடைச் சின்னம்")}
-                  width={88}
+              <section className="settings-group">
+                <h2>{l("Shop profile", "கடை விவரங்கள்")}</h2>
+                <Field
+                  name="name"
+                  label={l("Shop name", "கடை பெயர்")}
+                  required
+                  maxLength={120}
+                  defaultValue={data.shop_name}
                 />
-              )}
-              <Field
-                name="logo"
-                type="file"
-                accept="image/png,image/jpeg"
-                label={l(
-                  "Replace logo (PNG or JPEG, up to 256 KB)",
-                  "புதிய சின்னம் (PNG அல்லது JPEG, 256 KB வரை)",
-                )}
-              />
-              {data.logo && (
-                <label className="finance-check">
-                  <input type="checkbox" name="removeLogo" />
-                  {l("Remove logo", "சின்னத்தை நீக்கு")}
+                <Field
+                  name="owner"
+                  label={l("Owner name", "உரிமையாளர் பெயர்")}
+                  required
+                  maxLength={100}
+                  defaultValue={data.owner_name}
+                />
+                <label className="field">
+                  {l("Business category", "வணிக வகை")}
+                  <select
+                    aria-label={l("Business category", "வணிக வகை")}
+                    name="category"
+                    defaultValue={data.category}
+                  >
+                    {categories.map((category) => (
+                      <option value={category} key={category}>
+                        {t[`category_${category}`]}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              )}
-              <Field
-                name="prefix"
-                label={l("Invoice number prefix", "ரசீது எண் முன்னொட்டு")}
-                maxLength={12}
-                pattern="[A-Za-z0-9\\-]{1,12}"
-                required
-                defaultValue={data.receipt_prefix}
-              />
-              <label className="field">
-                {l("Print paper", "அச்சுக் காகிதம்")}
-                <select
-                  aria-label={l("Print paper", "அச்சுக் காகிதம்")}
-                  name="paper"
-                  defaultValue={data.receipt_paper}
-                >
-                  {["A4", "A5", "58mm", "80mm"].map((paper) => (
-                    <option key={paper}>{paper}</option>
-                  ))}
-                </select>
-              </label>
-              <Field
-                name="footer"
-                label={l("Invoice footer", "ரசீது அடிக்குறிப்பு")}
-                defaultValue={data.invoice_footer}
-                maxLength={300}
-              />
-              <label className="finance-check">
-                <input
-                  type="checkbox"
-                  name="showLogo"
-                  defaultChecked={data.invoice_show_logo}
+                <Field
+                  name="phone"
+                  type="tel"
+                  label={l("Contact number", "தொடர்பு எண்")}
+                  defaultValue={data.phone ?? ""}
                 />
-                {l(
-                  "Show logo on new invoices",
-                  "புதிய ரசீதுகளில் சின்னத்தைக் காட்டு",
-                )}
-              </label>
-              <label className="finance-check">
-                <input
-                  type="checkbox"
-                  name="taxInclusive"
-                  defaultChecked={data.new_item_tax_inclusive}
+                <Field
+                  name="email"
+                  type="email"
+                  label={l("Email", "மின்னஞ்சல்")}
+                  maxLength={254}
+                  defaultValue={data.email ?? ""}
                 />
-                {l(
-                  "Default new item prices to tax-inclusive",
-                  "புதிய பொருள் விலைகள் வரி உள்ளடக்கியவை",
-                )}
-              </label>
-              <label className="finance-check">
-                <input
-                  type="checkbox"
-                  name="whatsapp"
-                  defaultChecked={data.invoice_whatsapp_enabled}
+                <Field
+                  name="address"
+                  label={l("Address", "முகவரி")}
+                  maxLength={300}
+                  defaultValue={data.address ?? ""}
                 />
-                {l(
-                  "Show manual WhatsApp invoice sharing",
-                  "கையால் WhatsApp பகிர்வைக் காட்டு",
+                <Field
+                  name="gstin"
+                  label={l("GSTIN (optional)", "GSTIN (விருப்பம்)")}
+                  maxLength={15}
+                  defaultValue={data.gstin ?? ""}
+                />
+                {data.logo && (
+                  <img
+                    src={`data:${data.logo.mime};base64,${data.logo.image_base64}`}
+                    alt={l("Shop logo", "கடைச் சின்னம்")}
+                    width={88}
+                  />
                 )}
-              </label>
-              <Button primary type="submit" disabled={!owner}>
+                <Field
+                  name="logo"
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  label={l(
+                    "Replace logo (PNG or JPEG, up to 256 KB)",
+                    "புதிய சின்னம் (PNG அல்லது JPEG, 256 KB வரை)",
+                  )}
+                />
+                {data.logo && (
+                  <label className="finance-check">
+                    <input type="checkbox" name="removeLogo" />
+                    {l("Remove logo", "சின்னத்தை நீக்கு")}
+                  </label>
+                )}
+              </section>
+              <section className="settings-group">
+                <h2>{l("Invoice and billing", "ரசீது மற்றும் பில்லிங்")}</h2>
+                <Field
+                  name="prefix"
+                  label={l("Invoice number prefix", "ரசீது எண் முன்னொட்டு")}
+                  maxLength={12}
+                  pattern="[A-Za-z0-9\\-]{1,12}"
+                  required
+                  defaultValue={data.receipt_prefix}
+                />
+                <label className="field">
+                  {l("Print paper", "அச்சுக் காகிதம்")}
+                  <select
+                    aria-label={l("Print paper", "அச்சுக் காகிதம்")}
+                    name="paper"
+                    defaultValue={data.receipt_paper}
+                  >
+                    {["A4", "A5", "58mm", "80mm"].map((paper) => (
+                      <option key={paper}>{paper}</option>
+                    ))}
+                  </select>
+                </label>
+                <Field
+                  name="footer"
+                  label={l("Invoice footer", "ரசீது அடிக்குறிப்பு")}
+                  defaultValue={data.invoice_footer}
+                  maxLength={300}
+                />
+                <label className="finance-check">
+                  <input
+                    type="checkbox"
+                    name="showLogo"
+                    defaultChecked={data.invoice_show_logo}
+                  />
+                  {l(
+                    "Show logo on new invoices",
+                    "புதிய ரசீதுகளில் சின்னத்தைக் காட்டு",
+                  )}
+                </label>
+                <label className="finance-check">
+                  <input
+                    type="checkbox"
+                    name="taxInclusive"
+                    defaultChecked={data.new_item_tax_inclusive}
+                  />
+                  {l(
+                    "Default new item prices to tax-inclusive",
+                    "புதிய பொருள் விலைகள் வரி உள்ளடக்கியவை",
+                  )}
+                </label>
+                <label className="finance-check">
+                  <input
+                    type="checkbox"
+                    name="whatsapp"
+                    defaultChecked={data.invoice_whatsapp_enabled}
+                  />
+                  {l(
+                    "Show manual WhatsApp invoice sharing",
+                    "கையால் WhatsApp பகிர்வைக் காட்டு",
+                  )}
+                </label>
+              </section>
+              <Button
+                primary
+                type="submit"
+                disabled={!owner}
+                className="access-submit"
+              >
                 {saving ? t.working : l("Save", "சேமி")}
               </Button>
             </fieldset>
@@ -295,7 +306,7 @@ export function AccountPage({ service }: { service: SettingsService }) {
     }
   }
   return (
-    <section className="finance-page">
+    <section className="finance-page settings-page">
       <h1>{l("Account", "கணக்கு")}</h1>
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{notice}</p>}
@@ -386,7 +397,7 @@ export function HelpPage() {
   const phone = String(import.meta.env.VITE_SUPPORT_PHONE ?? "");
   const valid = /^\+[1-9][0-9]{7,14}$/.test(phone);
   return (
-    <section className="finance-page">
+    <section className="finance-page settings-page">
       <h1>{l("Help and about", "உதவி மற்றும் விவரம்")}</h1>
       <Card>
         <h2>{t.app}</h2>

@@ -127,7 +127,6 @@ export function App({
             <Route
               element={
                 <WorkspaceShell
-                  settings={Boolean(services?.settings)}
                   voice={Boolean(services?.voice)}
                   finance={Boolean(services?.finance && services.catalog)}
                 />
@@ -156,6 +155,8 @@ export function App({
                     ) : (
                       <WorkspacePage
                         section={section}
+                        settings={Boolean(services?.settings)}
+                        voice={Boolean(services?.voice)}
                         finance={Boolean(services?.finance)}
                       />
                     )

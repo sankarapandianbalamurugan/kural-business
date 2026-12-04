@@ -14,11 +14,9 @@ import { sections } from "./sections";
 export function WorkspaceShell({
   finance = false,
   voice = false,
-  settings = false,
 }: {
   finance?: boolean;
   voice?: boolean;
-  settings?: boolean;
 }) {
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
@@ -44,22 +42,6 @@ export function WorkspaceShell({
         </Button>
       </header>
       <main>
-        {settings && pathname === "/more" && (
-          <Card>
-            <div className="access-links">
-              <Link to="/settings/shop">
-                {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
-              </Link>
-              <Link to="/account">{locale === "ta" ? "கணக்கு" : "Account"}</Link>
-              <Link to="/help">{locale === "ta" ? "உதவி" : "Help"}</Link>
-            </div>
-          </Card>
-        )}
-        {voice && pathname === "/more" && (
-          <Card>
-            <Link to="/voice/settings">{voiceLabel("settings")}</Link>
-          </Card>
-        )}
         <Outlet />
       </main>
       {(!finance || (financialActions && canPost)) && (
@@ -127,11 +109,60 @@ export function WorkspaceShell({
 export function WorkspacePage({
   section,
   finance,
+  settings,
+  voice,
 }: {
   finance?: boolean;
+  settings?: boolean;
+  voice?: boolean;
   section: (typeof sections)[number];
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { label: voiceLabel } = useVoiceCopy();
+  const { label } = useFinanceCopy();
+  if (section.key === "more") {
+    return (
+      <>
+        <h1>{t.more}</h1>
+        {(settings || voice) && (
+          <Card className="workspace-menu">
+            <h2>{locale === "ta" ? "அமைப்புகள்" : "Settings"}</h2>
+            {settings && (
+              <>
+                <Link to="/settings/shop">
+                  {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
+                </Link>
+                <Link to="/account">
+                  {locale === "ta" ? "கணக்கு" : "Account"}
+                </Link>
+                <Link to="/help">{locale === "ta" ? "உதவி" : "Help"}</Link>
+              </>
+            )}
+            {voice && (
+              <Link to="/voice/settings">{voiceLabel("settings")}</Link>
+            )}
+          </Card>
+        )}
+        {finance && (
+          <>
+            <Card className="workspace-menu">
+              <Link to="/finance/reports">{label("reports")}</Link>
+            </Card>
+            <FinanceLinks />
+          </>
+        )}
+        <Card className="workspace-menu">
+          <h2>
+            {locale === "ta" ? "வியாபாரம் மற்றும் மொழி" : "Business and language"}
+          </h2>
+          <Link to="/businesses">{t.selectBusiness}</Link>
+          <Link to="/onboarding">{t.createBusiness}</Link>
+          <Link to="/language">{t.language}</Link>
+          <Link to="/logout">{t.logout}</Link>
+        </Card>
+      </>
+    );
+  }
   return (
     <>
       <h1>{t[section.key]}</h1>
@@ -139,17 +170,7 @@ export function WorkspacePage({
         <h2>{t.foundation}</h2>
         <p>{t[section.description]}</p>
       </Card>
-      {finance && ["home", "more"].includes(section.key) && <FinanceLinks />}
-      {section.key === "more" && (
-        <Card tone="sage">
-          <div className="access-links">
-            <Link to="/businesses">{t.selectBusiness}</Link>
-            <Link to="/onboarding">{t.createBusiness}</Link>
-            <Link to="/language">{t.language}</Link>
-            <Link to="/logout">{t.logout}</Link>
-          </div>
-        </Card>
-      )}
+      {finance && section.key === "home" && <FinanceLinks />}
     </>
   );
 }
