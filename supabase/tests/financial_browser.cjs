@@ -12,6 +12,7 @@ const {
   KURAL_TEST_WEB_URL: frontend,
   KURAL_TEST_CHROMIUM_PATH: executablePath,
   KURAL_TEST_SCREENSHOT_DIR: screenshots,
+  KURAL_TEST_SCREENSHOT_PREFIX: screenshotPrefix = "",
 } = process.env;
 function loopback(address) {
   const url = new URL(address);
@@ -158,7 +159,7 @@ const rpc = (name, body, expected = 200) =>
             ),
             `${name} overflows at ${width}px`,
           );
-          if (screenshots) {
+          if (screenshots && name.startsWith(screenshotPrefix)) {
             const directory = screenshots + "/" + device;
             mkdirSync(directory, { recursive: true });
             await page.screenshot({
@@ -839,6 +840,24 @@ const rpc = (name, body, expected = 200) =>
     await page.getByRole("link", { name: "Prepare replacement" }).click();
     await button("Continue").click();
     assert.equal(await input("Amount (₹)").inputValue(), "123");
+    const preparationUrl = page.url();
+    await input("Amount (₹)").fill("124");
+    await button("Save replacement draft and review reversal").click();
+    await page.getByText(/Draft storage is unavailable/).waitFor();
+    assert.equal(
+      (await call("/rest/v1/financial_activity?id=eq." + originalId))[0]
+        .reversed_by,
+      null,
+    );
+    const blockedPage = page;
+    page = await blockedPage.context().newPage();
+    await blockedPage.close();
+    await page.setViewportSize({ width: 390, height: 844 });
+    page.setDefaultTimeout(8000);
+    page.on("dialog", (dialog) => {
+      if (dialog.type() === "beforeunload") void dialog.accept();
+    });
+    await page.goto(preparationUrl);
     await input("Amount (₹)").fill("124");
     await snap("v0203-replacement-draft");
     await button("Save replacement draft and review reversal").click();
