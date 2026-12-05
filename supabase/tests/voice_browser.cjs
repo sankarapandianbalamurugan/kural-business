@@ -130,7 +130,7 @@ assert.match(email, /@example\.test$/);
     await page.getByLabel(/^Password/).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByRole("button", { name: demo, exact: true }).click();
-    await page.getByRole("button", { name: "Business actions" }).click();
+    await page.getByRole("button", { name: "Add New Sale" }).click();
     await page.getByRole("link", { name: "Voice entry", exact: true }).click();
     await page.getByRole("button", { name: "Start recording" }).click();
     await page
@@ -176,17 +176,17 @@ assert.match(email, /@example\.test$/);
       0,
     );
     await page
-      .getByRole("button", { name: "Review transaction", exact: true })
+      .getByRole("button", { name: "Review Sale", exact: true })
       .click();
     await page
-      .getByRole("heading", { name: "Review transaction", exact: true })
+      .getByRole("heading", { name: "Review Transaction", exact: true })
       .waitFor();
     assert.equal(
       (await call("/rest/v1/financial_activity?business_id=eq." + shop)).length,
       0,
     );
     await page
-      .getByRole("button", { name: "Confirm and post", exact: true })
+      .getByRole("button", { name: "Confirm & Save", exact: true })
       .click();
     await page
       .getByRole("heading", { name: "Transaction posted", exact: true })

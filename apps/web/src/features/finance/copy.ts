@@ -1,3 +1,4 @@
+import type { TransactionKind } from "./model";
 import { useLocale } from "../../i18n/locale";
 
 const text = {
@@ -238,7 +239,7 @@ const text = {
   week: ["This Week", "இந்த வாரம்"],
   month: ["This Month", "இந்த மாதம்"],
   lastMonth: ["Last Month", "கடந்த மாதம்"],
-  custom: ["Custom", "தனிப்பயன்"],
+  custom: ["Custom Range", "தனிப்பயன் வரம்பு"],
   from: ["From date", "தொடக்க தேதி"],
   to: ["To date", "முடிவு தேதி"],
   badRange: ["Enter a valid date range.", "சரியான தேதி வரம்பை உள்ளிடவும்."],
@@ -259,8 +260,20 @@ const text = {
 
 export function useFinanceCopy() {
   const base = useLocale();
+  const tamil = base.locale === "ta";
+  const label = (key: keyof typeof text) => text[key][tamil ? 1 : 0];
   return {
     ...base,
-    label: (key: keyof typeof text) => text[key][base.locale === "ta" ? 1 : 0],
+    label,
+    transactionType: (kind: TransactionKind) =>
+      kind === "sale"
+        ? tamil
+          ? "விற்பனை"
+          : "Sale"
+        : kind === "purchase"
+          ? tamil
+            ? "கொள்முதல்"
+            : "Purchase"
+          : label(kind),
   };
 }

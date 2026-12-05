@@ -61,11 +61,11 @@ export function FinancialLines({ lines }: { lines: LineSummary[] }) {
 }
 
 export function ActivityHeading({ row }: { row: Activity }) {
-  const { label } = useFinanceCopy();
+  const { label, transactionType } = useFinanceCopy();
   return (
     <>
       <strong>
-        KB-{row.posting_number} · {label(row.kind)}
+        KB-{row.posting_number} · {transactionType(row.kind)}
       </strong>
       <span>
         {row.business_date} ·{" "}

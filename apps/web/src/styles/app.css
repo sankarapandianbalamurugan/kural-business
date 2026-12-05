@@ -612,13 +612,6 @@ main .catalog-pricing select {
   }
 }
 
-.parties-page .catalog-tabs .button {
-  border-color: transparent;
-}
-.parties-page .catalog-tabs .button[aria-pressed="true"] {
-  background: var(--nav);
-  color: var(--surface);
-}
 .party-row > :nth-child(2) {
   flex: 1;
 }
@@ -639,9 +632,6 @@ main .catalog-pricing select {
   margin-top: 0;
 }
 
-.bill-filters .field {
-  margin-block: var(--space-1);
-}
 .bill-record .finance-bill-heading a {
   min-width: 0;
   flex: 1 1 180px;
@@ -670,12 +660,6 @@ main .catalog-pricing select {
 }
 .transaction-form .finance-line {
   background: var(--soft-sage);
-}
-.transaction-actions .primary {
-  flex-basis: 100%;
-}
-.transaction-actions > [role="alert"] {
-  flex-basis: 100%;
 }
 .transaction-receipt {
   border-inline-start: 4px solid var(--success);
@@ -839,7 +823,7 @@ html:has(.dock) {
 @media (min-height: 620px) {
   .transaction-submit {
     position: sticky;
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px);
+    bottom: env(safe-area-inset-bottom);
     background: var(--surface);
     border-top: 1px solid var(--border);
   }

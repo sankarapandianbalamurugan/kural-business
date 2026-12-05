@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { Icon } from "../../components/Icon";
 import { useSession } from "../auth/session";
 import {
@@ -239,7 +240,7 @@ export function VoicePage({
         : [];
   return (
     <section className="finance-page voice-page">
-      <h1>{label("entry")}</h1>
+      <SectionHeader title={label("entry")} />
       <Link to="/">{label("manual")}</Link>
       {canWrite && (
         <RecordsState status={records.status} retry={records.reload} />

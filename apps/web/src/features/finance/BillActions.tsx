@@ -16,7 +16,7 @@ export function BillActions({
   row: Activity;
   invoice?: boolean;
 }) {
-  const { label, locale, t } = useFinanceCopy();
+  const { label, transactionType, locale, t } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const [opened, setOpened] = useState(false);
   const [correction, setCorrection] = useState<"edit" | "delete" | null>(null);
@@ -42,7 +42,7 @@ export function BillActions({
   const receipt = () =>
     [
       activeBusiness?.name,
-      `KB-${row.posting_number} · ${label(row.kind)}`,
+      `KB-${row.posting_number} · ${transactionType(row.kind)}`,
       row.business_date,
       row.party_name,
       label(row.status),
@@ -85,26 +85,15 @@ export function BillActions({
     page.print();
   }
   return (
-    <>
+    <div className="bill-actions">
       <div className="home-activity-controls">
-        {invoice && row.kind === "sale" ? (
-          <Link
-            className="button"
-            to={path + "/invoice"}
-            title={label("salesInvoice")}
-            aria-label={label("salesInvoice")}
-          >
-            <Icon name="share" />
-          </Link>
-        ) : (
-          <Button
-            title={l("Share receipt", "ரசீதைப் பகிர்க")}
-            aria-label={l("Share receipt", "ரசீதைப் பகிர்க")}
-            onClick={() => void share()}
-          >
-            <Icon name="share" />
-          </Button>
-        )}
+        <Button
+          title={l("Share receipt", "ரசீதைப் பகிர்க")}
+          aria-label={l("Share receipt", "ரசீதைப் பகிர்க")}
+          onClick={() => void share()}
+        >
+          <Icon name="share" />
+        </Button>
         <Button
           title={options}
           aria-label={options}
@@ -114,10 +103,14 @@ export function BillActions({
             setOpened(true);
           }}
         >
-          <Icon name="more" />
+          <Icon name="options" />
         </Button>
       </div>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="bill-action-notice" role="status">
+          {notice}
+        </p>
+      )}
       {opened && (
         <Dialog
           title={options}
@@ -132,7 +125,7 @@ export function BillActions({
                 to={path + "/invoice"}
                 onClick={() => setOpened(false)}
               >
-                {l("Print invoice", "பில்லை அச்சிடுக")}
+                {label("salesInvoice")}
               </Link>
             ) : (
               <Button onClick={print}>{l("Print", "அச்சிடுக")}</Button>
@@ -219,6 +212,6 @@ export function BillActions({
           </div>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

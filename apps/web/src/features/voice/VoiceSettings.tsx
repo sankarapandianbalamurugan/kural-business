@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Card } from "../../components/ui";
@@ -43,7 +44,7 @@ export function VoiceSettingsPage({ service }: { service: VoiceService }) {
   }
   return (
     <section className="finance-page reference-preferences">
-      <h1>{label("settings")}</h1>
+      <SectionHeader title={label("settings")} />
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{label(notice)}</p>}
       {existing && (

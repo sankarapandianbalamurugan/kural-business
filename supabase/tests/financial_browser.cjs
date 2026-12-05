@@ -80,6 +80,7 @@ const rpc = (name, body, expected = 200) =>
   const c = await insert("parties", {
     kind: "customer",
     name: "Test Customer",
+    phone: "+919000000013",
   });
   const s = await insert("parties", {
     kind: "supplier",
@@ -193,6 +194,8 @@ const rpc = (name, body, expected = 200) =>
     await signIn();
     stage = "shop settings and account";
     await page.goto(ui + "/settings/shop");
+    await input("Language").or(input("மொழி")).first().selectOption("en");
+    await page.locator('html[lang="en"]').waitFor({ state: "attached" });
     await input("Invoice number prefix").fill("DEMO");
     await input("Print paper").selectOption("A4");
     await button("Save").click();
@@ -254,7 +257,7 @@ const rpc = (name, body, expected = 200) =>
     stage = "quick actions and financial workflow";
     for (const path of ["", "parties", "bills"]) {
       await page.goto(ui + "/" + path);
-      await button("Business actions").click();
+      await button("Add New Sale").click();
       await page
         .getByRole("dialog")
         .getByRole("link", { name: "Add Sale" })
@@ -297,7 +300,7 @@ const rpc = (name, body, expected = 200) =>
           name: /^(Review transaction|Review Sale|Review Purchase)$/,
         })
         .click();
-      await heading("Review transaction").waitFor();
+      await heading("Review Transaction").waitFor();
     };
     const confirm = async () => {
       await button("Confirm & Save").click();
@@ -394,8 +397,28 @@ const rpc = (name, body, expected = 200) =>
     await line(1, item);
     await input("Fully paid").check();
     await snap("03-item-sale-mobile");
+    const reviewedQuantity = await input("Quantity").inputValue();
     await review();
     await snap("04-review-mobile");
+    assert.equal(await page.locator(".dock").isVisible(), false);
+    assert.equal(await page.locator(".floating-action").isVisible(), false);
+    await page
+      .locator(".section-header")
+      .getByRole("button", { name: "Edit" })
+      .click();
+    assert.equal(await input("Quantity").inputValue(), reviewedQuantity);
+    await review();
+    const discardDialog = page.waitForEvent("dialog", {
+      predicate: (dialog) => dialog.type() === "confirm",
+    });
+    await Promise.all([
+      page.getByRole("button", { name: "Cancel", exact: true }).click(),
+      discardDialog.then(async (dialog) => {
+        assert.match(dialog.message(), /Unsaved changes/);
+        await dialog.dismiss();
+      }),
+    ]);
+    await heading("Review Transaction").waitFor();
     await confirm();
     await snap("05-success-mobile");
     stage = "invoice issuance, Tamil PDF and print";
@@ -469,6 +492,17 @@ const rpc = (name, body, expected = 200) =>
         );
         assert.equal(link.hostname, "wa.me");
         assert.match(link.searchParams.get("text"), /₹100\.00/);
+        await page.goto(ui + "/parties?party=" + c);
+        const reminder = page.getByRole("link", {
+          name: "Send Reminder",
+          exact: true,
+        });
+        await reminder.waitFor();
+        const customerReminder = new URL(await reminder.getAttribute("href"));
+        assert.equal(customerReminder.hostname, "wa.me");
+        assert.match(customerReminder.searchParams.get("text"), /₹600\.00/);
+        assert.equal(await page.locator(".dock").isVisible(), false);
+        await page.goBack();
         await page.goto(ui + "/transactions/new/sale");
         await button("Continue").click();
       } else await post();
@@ -793,7 +827,7 @@ const rpc = (name, body, expected = 200) =>
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(details);
     stage = "bills filters, responsive and shop switching";
-    await page.getByRole("link", { name: "Bills", exact: true }).click();
+    await page.goto(ui + "/bills");
     await input("Search customer or supplier").fill("Test Supplier");
     await input("Transaction type").selectOption("purchase");
     await input("Date range").selectOption("custom");
@@ -887,6 +921,7 @@ const rpc = (name, body, expected = 200) =>
     await button("Transaction options").click();
     await page.getByRole("link", { name: "View posted replacement" }).waitFor();
     await page.keyboard.press("Escape");
+    await page.goto(ui);
     await page.getByRole("link", { name, exact: true }).click();
     await button(secondName).click();
     await page.goto(details);

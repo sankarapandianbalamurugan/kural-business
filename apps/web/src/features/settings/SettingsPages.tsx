@@ -1,6 +1,7 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, Field } from "../../components/ui";
 import { useLocale } from "../../i18n/locale";
 import { categories } from "../../lib/services";
@@ -137,7 +138,7 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
   }
   return (
     <section className="finance-page settings-page">
-      <h1>{l("Shop settings", "கடை அமைப்புகள்")}</h1>
+      <SectionHeader title={l("Shop settings", "கடை அமைப்புகள்")} />
       <Card>
         <label className="field">
           {l("Language", "மொழி")}
@@ -323,6 +324,7 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
 
 export function AccountPage({ service }: { service: SettingsService }) {
   const { l, t, locale, changeLocale } = useText();
+  const navigate = useNavigate();
   const records = useRecords(
     useCallback(
       async (signal: AbortSignal) => [await service.account(signal)],
@@ -350,7 +352,16 @@ export function AccountPage({ service }: { service: SettingsService }) {
   }
   return (
     <section className="finance-page settings-page">
-      <h1>{l("Account", "கணக்கு")}</h1>
+      <SectionHeader
+        title={l("Account", "கணக்கு")}
+        back={{
+          label: l("Back", "பின்னால்"),
+          onClick: () => {
+            if (window.history.state?.idx > 0) navigate(-1);
+            else navigate("/");
+          },
+        }}
+      />
       <RecordsState status={records.status} retry={records.reload} />
       {notice && <p role="status">{notice}</p>}
       {data && (
@@ -434,7 +445,6 @@ export function AccountPage({ service }: { service: SettingsService }) {
           </Card>
         </>
       )}
-      <Link to="/">{t.back}</Link>
     </section>
   );
 }
@@ -445,7 +455,7 @@ export function HelpPage({ accountAvailable }: { accountAvailable: boolean }) {
   const valid = /^\+[1-9][0-9]{7,14}$/.test(phone);
   return (
     <section className="finance-page settings-page">
-      <h1>{l("Help and about", "உதவி மற்றும் விவரம்")}</h1>
+      <SectionHeader title={l("Help and about", "உதவி மற்றும் விவரம்")} />
       <Card>
         <h2>{t.app}</h2>
         <p>

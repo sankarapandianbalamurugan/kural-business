@@ -1,3 +1,5 @@
+import { ExportBills } from "./ExportBills";
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Card } from "../../components/ui";
@@ -42,7 +44,7 @@ export function FinanceSummary({ service }: { service: FinanceService }) {
   const row = report.rows[0];
   return (
     <section className="finance-page">
-      <h1>{label("shopSummary")}</h1>
+      <SectionHeader title={label("shopSummary")} />
       <RecordsState status={report.status} retry={report.reload} />
       {row && (
         <Card>
@@ -122,7 +124,7 @@ export function Inventory({
   service: FinanceService;
   catalog: CatalogService;
 }) {
-  const { label } = useFinanceCopy();
+  const { transactionType, label } = useFinanceCopy();
   const business = useBusiness().activeBusiness?.id ?? "";
   const [params, setParams] = useSearchParams();
   const item = params.get("item") ?? "";
@@ -156,7 +158,7 @@ export function Inventory({
   const selected = items.rows.find((row) => row.id === item);
   return (
     <section className="finance-page inventory-page">
-      <h1>{label("inventory")}</h1>
+      <SectionHeader title={label("inventory")} />
       <RecordsState status={items.status} retry={items.reload} />
       {items.status === "ready" &&
         (items.rows.length ? (
@@ -203,7 +205,7 @@ export function Inventory({
                   <li key={row.id}>
                     <Card>
                       <Link to={`/bills/${row.id}`}>
-                        KB-{row.posting_number} · {label(row.kind)}
+                        KB-{row.posting_number} · {transactionType(row.kind)}
                       </Link>
                       <p>{row.business_date}</p>
                       <Summary
@@ -245,7 +247,7 @@ export function PartyLedger({
   catalog: CatalogService;
   invoices?: boolean;
 }) {
-  const { label } = useFinanceCopy();
+  const { transactionType, label } = useFinanceCopy();
   const business = useBusiness().activeBusiness?.id ?? "";
   const [params, setParams] = useSearchParams();
   const side = params.get("side") === "supplier" ? "supplier" : "customer";
@@ -279,7 +281,19 @@ export function PartyLedger({
   const selected = parties.rows.find((row) => row.id === party);
   return (
     <section className="finance-page">
-      <h1>{label(title)}</h1>
+      <SectionHeader
+        title={label(title)}
+        actions={
+          selected && (
+            <ExportBills
+              service={service}
+              ledger
+              shop={business}
+              filters={{ from: "", to: "", kind: "", party: selected.id }}
+            />
+          )
+        }
+      />
       <div className="access-links">
         <Link className="button" to="/finance/ledger">
           {label("customer")}
@@ -350,7 +364,7 @@ export function PartyLedger({
                   <li key={row.id}>
                     <Card>
                       <Link to={`/bills/${row.id}`}>
-                        KB-{row.posting_number} · {label(row.kind)}
+                        KB-{row.posting_number} · {transactionType(row.kind)}
                       </Link>
                       <p>{row.business_date}</p>
                       {invoices &&

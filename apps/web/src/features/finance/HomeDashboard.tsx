@@ -35,7 +35,13 @@ const actions: {
   { kind: "expense", icon: "wallet", en: "Add expense", ta: "செலவு சேர்க்க" },
 ];
 
-export function HomeDashboard({ service }: { service: FinanceService }) {
+export function HomeDashboard({
+  service,
+  invoices,
+}: {
+  service: FinanceService;
+  invoices?: boolean;
+}) {
   const { label, locale } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const shop = activeBusiness?.id ?? "";
@@ -187,7 +193,9 @@ export function HomeDashboard({ service }: { service: FinanceService }) {
         </div>
         {data &&
           (data.recent.length ? (
-            data.recent.map((row) => <ActivityCard key={row.id} row={row} />)
+            data.recent.map((row) => (
+              <ActivityCard key={row.id} row={row} invoices={invoices} />
+            ))
           ) : (
             <Card>
               <p>{label("noBills")}</p>

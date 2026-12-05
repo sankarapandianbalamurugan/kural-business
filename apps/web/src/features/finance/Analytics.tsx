@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Field } from "../../components/ui";
@@ -48,14 +49,16 @@ function exportPeriod(totals: AnalyticsTotals, currency: string) {
 export function AnalyticsPage({
   service,
   report = false,
+  invoices = false,
 }: {
   service: FinanceService;
   report?: boolean;
+  invoices?: boolean;
 }) {
   return report ? (
     <FinancialReports service={service} />
   ) : (
-    <HomeDashboard service={service} />
+    <HomeDashboard service={service} invoices={invoices} />
   );
 }
 
@@ -81,7 +84,7 @@ function FinancialReports({ service }: { service: FinanceService }) {
   const totals = !invalid && data ? data.periods[period] : null;
   return (
     <section className="finance-page analytics-page">
-      <h1>{label("reports")}</h1>
+      <SectionHeader title={label("reports")} />
       <RecordsState status={records.status} retry={records.reload} />
       <Card className="analytics-period">
         <label className="field">

@@ -6,6 +6,10 @@ const icons: Record<
   | "bills"
   | "items"
   | "more"
+  | "options"
+  | "filter"
+  | "calendar"
+  | "import"
   | "sale"
   | "plus"
   | "chevron"
@@ -36,6 +40,10 @@ const icons: Record<
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  options: <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3" />,
+  filter: <path d="M3 6h18M6 12h12M10 18h4" />,
+  calendar: <path d="M7 3v4m10-4v4M4 9h16M4 5h16v16H4z" />,
+  import: <path d="M12 15V3m-4 4 4-4 4 4M4 16v5h16v-5" />,
   incoming: <path d="m19 5-14 14m0-9v9h9" />,
   outgoing: <path d="M5 19 19 5m-9 0h9v9" />,
   cart: <path d="M2 4h3l3 12h11l3-8H6m3 12h.1m9 0h.1" />,

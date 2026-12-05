@@ -1,6 +1,13 @@
+import { IconSelect } from "../../components/IconSelect";
 import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { RecordsState, Search } from "../catalog/shared";
@@ -18,13 +25,13 @@ import { ActivityCard } from "./ActivityCard";
 import { BillActions } from "./BillActions";
 import { ExportBills } from "./ExportBills";
 import type { BillCursor, FinanceService } from "./service";
-import {
-  ActivityHeading,
-  BillsLink,
-  FinancialLines,
-  Money,
-  Summary,
-} from "./shared";
+import { ActivityHeading, FinancialLines, Money, Summary } from "./shared";
+
+type BillListView = {
+  search?: string;
+  period?: Period;
+  custom?: { from: string; to: string };
+};
 
 const kinds: TransactionKind[] = [
   "sale",
@@ -67,15 +74,22 @@ export function BillsPage({
   service: FinanceService;
   invoices?: boolean;
 }) {
-  const { label, t } = useFinanceCopy();
+  const { label, transactionType, t } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const business = activeBusiness?.id ?? "";
-  const [search, setSearch] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const view = (location.state ?? {}) as BillListView;
+  const { search = "", period = "all", custom = { from: "", to: "" } } = view;
+  function updateView(patch: BillListView) {
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: { ...view, ...patch }, preventScrollReset: true },
+    );
+  }
   const [params, setParams] = useSearchParams();
   const filter = params.get("type") as TransactionKind;
   const kind = kinds.includes(filter) ? filter : "";
-  const [period, setPeriod] = useState<Period>("all");
-  const [custom, setCustom] = useState({ from: "", to: "" });
   const today = businessDate(
     new Date(),
     activeBusiness?.timezone ?? "Asia/Kolkata",
@@ -112,63 +126,71 @@ export function BillsPage({
           />
         }
       />
-      <Search
-        value={search}
-        change={setSearch}
-        label={label("searchBills")}
-        clear={t.close}
-      />
-      <Card className="bill-filters">
+      <div className="bill-filter-row">
+        <Search
+          value={search}
+          change={(search) => updateView({ search })}
+          label={label("searchBills")}
+          clear={t.close}
+        />
+        <IconSelect
+          icon="filter"
+          label={label("type")}
+          value={kind}
+          active={Boolean(kind)}
+          onChange={(value) =>
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                if (value) next.set("type", value);
+                else next.delete("type");
+                return next;
+              },
+              { replace: true, state: view },
+            )
+          }
+        >
+          <option value="">{label("allTypes")}</option>
+          {kinds.map((k) => (
+            <option key={k} value={k}>
+              {transactionType(k)}
+            </option>
+          ))}
+        </IconSelect>
+        <IconSelect
+          icon="calendar"
+          label={label("period")}
+          value={period}
+          active={period !== "all"}
+          onChange={(value) => updateView({ period: value as Period })}
+        >
+          {periods.map((value) => (
+            <option key={value} value={value}>
+              {label(value)}
+            </option>
+          ))}
+        </IconSelect>
+      </div>
+      {period === "custom" && (
         <div className="finance-grid">
-          <label className="field">
-            {label("type")}
-            <select
-              aria-label={label("type")}
-              value={kind}
-              onChange={(e) =>
-                setParams(e.target.value ? { type: e.target.value } : {})
-              }
-            >
-              <option value="">{label("allTypes")}</option>
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {label(k)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            {label("period")}
-            <select
-              aria-label={label("period")}
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as Period)}
-            >
-              {periods.map((value) => (
-                <option key={value} value={value}>
-                  {label(value)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Field
+            label={label("from")}
+            type="date"
+            value={from}
+            onChange={(event) =>
+              updateView({ custom: { ...custom, from: event.target.value } })
+            }
+          />
+          <Field
+            label={label("to")}
+            type="date"
+            value={to}
+            onChange={(event) =>
+              updateView({ custom: { ...custom, to: event.target.value } })
+            }
+          />
         </div>
-        {period === "custom" && (
-          <div className="finance-grid">
-            <Field
-              label={label("from")}
-              type="date"
-              value={from}
-              onChange={(e) => setCustom({ ...custom, from: e.target.value })}
-            />
-            <Field
-              label={label("to")}
-              type="date"
-              value={to}
-              onChange={(e) => setCustom({ ...custom, to: e.target.value })}
-            />
-          </div>
-        )}
-      </Card>
+      )}
       {invalid ? (
         <p role="alert">{label("badRange")}</p>
       ) : (
@@ -179,11 +201,7 @@ export function BillsPage({
               <ul className="finance-bills">
                 {bills.map((bill) => (
                   <li key={bill.id}>
-                    <ActivityCard
-                      row={bill}
-                      currentBalance
-                      invoices={invoices}
-                    />
+                    <ActivityCard row={bill} invoices={invoices} />
                   </li>
                 ))}
               </ul>
@@ -252,10 +270,12 @@ export function BillDetails({
   const data = records.rows[0];
   return (
     <section className="finance-page bills-page">
-      <div className="catalog-title">
-        <h1>{label("billDetails")}</h1>
-        {data && <BillActions row={data.transaction} invoice={invoices} />}
-      </div>
+      <SectionHeader
+        title={label("billDetails")}
+        actions={
+          data && <BillActions row={data.transaction} invoice={invoices} />
+        }
+      />
       <RecordsState status={records.status} retry={records.reload} />
       {records.status === "ready" && data && (
         <Card>
@@ -270,6 +290,11 @@ export function BillDetails({
             </span>
           </div>
           <BillAmounts bill={data.transaction} />
+          {invoices && data.transaction.kind === "sale" && (
+            <Link className="button" to={`/bills/${id}/invoice`}>
+              {label("salesInvoice")}
+            </Link>
+          )}
           <Summary
             rows={[
               [
@@ -339,7 +364,6 @@ export function BillDetails({
           )}
         </Card>
       )}
-      <BillsLink />
     </section>
   );
 }

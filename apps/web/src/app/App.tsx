@@ -150,7 +150,10 @@ export function App({
                   path={section.path}
                   element={
                     services?.finance && section.key === "home" ? (
-                      <AnalyticsPage service={services.finance} />
+                      <AnalyticsPage
+                        service={services.finance}
+                        invoices={Boolean(services.invoices)}
+                      />
                     ) : services?.finance && section.key === "bills" ? (
                       <BillsPage
                         service={services.finance}
@@ -160,6 +163,7 @@ export function App({
                       <PartiesPage
                         service={services.catalog}
                         finance={services.finance}
+                        invoices={Boolean(services.invoices)}
                       />
                     ) : services?.catalog && section.key === "items" ? (
                       <ItemsPage

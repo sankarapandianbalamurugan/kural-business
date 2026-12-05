@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Button, Field } from "../../components/ui";
+import { SegmentedTabs, Button, Field } from "../../components/ui";
 import { type Item, type Party } from "../catalog/model";
 import type { CatalogService } from "../catalog/service";
 import { SearchChoice } from "./SearchChoice";
@@ -374,22 +374,15 @@ export function EntryFields({
         />
       )}
       {sale && (
-        <div className="catalog-tabs" role="group" aria-label={label("type")}>
-          <Button
-            primary={draft.mode === "lines"}
-            aria-pressed={draft.mode === "lines"}
-            onClick={() => patch({ mode: "lines" })}
-          >
-            {label("itemBased")}
-          </Button>
-          <Button
-            primary={draft.mode === "amount"}
-            aria-pressed={draft.mode === "amount"}
-            onClick={() => patch({ mode: "amount" })}
-          >
-            {label("amountOnly")}
-          </Button>
-        </div>
+        <SegmentedTabs
+          label={label("type")}
+          value={draft.mode}
+          options={[
+            { value: "lines", label: label("itemBased") },
+            { value: "amount", label: label("amountOnly") },
+          ]}
+          onChange={(mode) => patch({ mode })}
+        />
       )}
       {trade && (!sale || draft.mode === "lines") ? (
         <>

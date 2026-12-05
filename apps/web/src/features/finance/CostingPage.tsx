@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useState, useCallback } from "react";
 import { Button, Card, Field } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -42,7 +43,7 @@ export function CostingPage({ service }: { service: FinanceService }) {
   const data = records.rows[0];
   return (
     <section className="finance-page costing-page">
-      <h1>{label("costing")}</h1>
+      <SectionHeader title={label("costing")} />
       <RecordsState status={today.status} retry={today.reload} />
       <Card>
         <label className="field">

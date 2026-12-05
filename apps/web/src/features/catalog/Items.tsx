@@ -1,3 +1,4 @@
+import { Icon } from "../../components/Icon";
 import { SectionHeader } from "../../components/SectionHeader";
 import type { SettingsService } from "../settings/service";
 import { useSession } from "../auth/session";
@@ -378,6 +379,13 @@ export function ItemsPage({
               </ul>
             </>
           )}
+          {finance && writable && (
+            <Link className="button" to="/items/opening-stock-import">
+              {locale === "ta"
+                ? "தொடக்க இருப்பை இறக்குமதி செய்க"
+                : "Import opening stock"}
+            </Link>
+          )}
           <div className="access-links">
             <Button
               primary
@@ -484,9 +492,39 @@ export function ItemsPage({
 
   return (
     <section className="catalog-page items-page">
-      <div className="catalog-title">
-        <h1>{t.items}</h1>
-      </div>
+      <SectionHeader
+        title={t.items}
+        actions={
+          <>
+            {writable && (
+              <Button
+                aria-label={label("import")}
+                title={label("import")}
+                onClick={() => {
+                  reset();
+                  setSelected(null);
+                  setForm("import");
+                }}
+              >
+                <Icon name="import" />
+              </Button>
+            )}
+            <Button
+              aria-label={label("export")}
+              title={label("export")}
+              disabled={!visible.length}
+              onClick={() =>
+                downloadCsv("items.csv", [
+                  itemColumns,
+                  ...visible.map(itemCsvRow),
+                ])
+              }
+            >
+              <Icon name="export" />
+            </Button>
+          </>
+        }
+      />
       <Search
         value={query}
         change={setQuery}
@@ -581,37 +619,6 @@ export function ItemsPage({
               )}
             </Card>
           )}
-          <div className="access-links">
-            {finance && writable && (
-              <Link className="button" to="/items/opening-stock-import">
-                {locale === "ta"
-                  ? "தொடக்க இருப்பை இறக்குமதி செய்க"
-                  : "Import opening stock"}
-              </Link>
-            )}
-            {writable && (
-              <Button
-                onClick={() => {
-                  reset();
-                  setSelected(null);
-                  setForm("import");
-                }}
-              >
-                {label("import")}
-              </Button>
-            )}
-            <Button
-              disabled={!visible.length}
-              onClick={() =>
-                downloadCsv("items.csv", [
-                  itemColumns,
-                  ...visible.map(itemCsvRow),
-                ])
-              }
-            >
-              {label("export")}
-            </Button>
-          </div>
         </>
       )}
       <div className="reference-catalog-action">

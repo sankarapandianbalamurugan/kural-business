@@ -18,20 +18,6 @@
 .access-screen:lang(ta) h1 {
   letter-spacing: normal;
 }
-.reference-header {
-  padding-block: max(12px, env(safe-area-inset-top)) 4px;
-}
-.reference-header .active-shop strong {
-  font-size: 16px;
-  line-height: 1.4;
-}
-.reference-header .active-shop .icon {
-  width: 15px;
-  transform: rotate(90deg);
-}
-.reference-header > .button {
-  min-height: 44px;
-}
 .reference-workspace .card,
 .access-screen .card {
   border-radius: var(--reference-board-radius);
@@ -48,15 +34,6 @@
 }
 .reference-workspace .catalog-title {
   margin-block: 14px 12px;
-}
-.reference-workspace .parties-page .catalog-tabs {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  gap: 4px;
-}
-.reference-workspace .parties-page .catalog-tabs .button[aria-pressed="true"] {
-  background: var(--lime);
-  color: var(--ink);
 }
 .reference-workspace .catalog-search {
   background: var(--surface);
@@ -106,13 +83,7 @@
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
-.reference-workspace .bill-filters {
-  box-shadow: none;
-  background: transparent;
-  border: 0;
-  padding: 0;
-}
-.reference-workspace .bill-record {
+reference-workspace .bill-record {
   padding: 12px 14px;
 }
 .reference-workspace .bill-record .finance-bill-heading a {
@@ -292,61 +263,8 @@
     gap: 6px;
   }
 }
-@media print {
-  .reference-workspace .reference-catalog-action {
-    display: none;
-  }
-}
-
-.reference-workspace .reference-catalog-action:empty {
-  display: none;
-}
-.reference-workspace .reference-catalog-action:not(:empty) {
-  position: fixed;
-  left: max(
-    var(--gutter),
-    calc((100% - var(--workspace-width)) / 2 + var(--gutter))
-  );
-  right: max(
-    var(--gutter),
-    calc((100% - var(--workspace-width)) / 2 + var(--gutter))
-  );
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px);
-  z-index: 5;
-  margin: 0;
-}
-.reference-workspace:has(~ .floating-action) .reference-catalog-action {
-  right: max(164px, calc((100% - var(--dock-width)) / 2 + 158px));
-}
-.reference-workspace .reference-catalog-action .button {
-  box-shadow: var(--shadow);
-}
-@media screen and (min-height: 500px) {
-  #root:has(.reference-workspace .reference-catalog-action:not(:empty)) {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-  }
-  #root:has(.reference-workspace .reference-catalog-action:not(:empty))
-    .reference-header {
-    width: 100%;
-    flex: none;
-  }
-  .reference-workspace:has(.reference-catalog-action:not(:empty)) {
-    flex: 1 1 auto;
-    width: 100%;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    margin-bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
-    padding-bottom: 16px;
-  }
-}
-@media screen and (max-height: 499px) {
-  .reference-workspace .reference-catalog-action:not(:empty) {
-    position: static;
-    margin-block: 16px;
-  }
+.reference-catalog-action:not(:empty) {
+  margin-block: 16px;
 }
 
 .reference-item-label {
@@ -373,9 +291,6 @@
 .reference-stock-tag[data-stock="out"] {
   background: var(--soft-error);
   color: var(--error);
-}
-.reference-workspace:has(.reference-catalog-action) ~ .floating-action {
-  max-width: min(42vw, 144px);
 }
 #root > .settings-page {
   width: min(100%, 540px);
@@ -425,9 +340,6 @@
 .correction-note {
   flex-basis: 100%;
 }
-.reference-workspace:has(form) ~ .floating-action {
-  display: none;
-}
 .catalog-title .home-activity-controls {
   margin-inline-start: auto;
 }
@@ -440,12 +352,223 @@
   justify-content: flex-start;
   text-align: start;
 }
-.section-header {
-  justify-content: flex-start;
+/* Shared workspace chrome and compact actions */
+.workspace-content {
+  width: 100%;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
-.section-header > h1 {
+.workspace-content[data-secondary],
+.workspace-content:has(.section-header--back) {
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+.workspace-content:has(.section-header--back) ~ .dock,
+.workspace-content:not([data-secondary]):has(.section-header--back):not(
+    :has(.party-details)
+  )
+  ~ .floating-action {
+  display: none;
+}
+.floating-action {
+  right: max(
+    var(--gutter),
+    calc((100% - var(--workspace-width)) / 2 + var(--gutter))
+  );
+}
+.home-header ~ .floating-action {
+  right: max(17px, calc((100% - 540px) / 2 + 17px));
+}
+.workspace-content:is([data-secondary], :has(.section-header--back))
+  ~ .floating-action {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+@media screen {
+  #root:has(> .floating-action):is(
+      :not(
+        :has(> .workspace-content:not([data-secondary]) .section-header--back)
+      ),
+      :has(> .workspace-content .party-details)
+    ) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    --workspace-action-clearance: calc(
+      max(14px, env(safe-area-inset-bottom)) + 140px
+    );
+  }
+  #root:has(> .floating-action)
+    .workspace-content:not(:has(.section-header--back)),
+  #root:has(> .floating-action)
+    .workspace-content:is([data-secondary], :has(.party-details)) {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+    margin-bottom: var(--workspace-action-clearance);
+    padding-bottom: 12px;
+  }
+  #root:has(> .floating-action)
+    .workspace-content:is([data-secondary], :has(.party-details)) {
+    --workspace-action-clearance: calc(
+      max(14px, env(safe-area-inset-bottom)) + 60px
+    );
+  }
+  #root:has(> .floating-action) .home-header {
+    width: 100%;
+    flex: none;
+  }
+}
+
+.section-header {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+}
+.section-header h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.section-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.section-header > .button,
+.section-header-actions .button,
+.icon-select {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 9px;
+}
+.section-header > .button {
+  flex: none;
+}
+.segment-tabs {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  gap: 4px;
+}
+.segment-tabs .button {
+  border-color: transparent;
+}
+.segment-tabs .button[aria-pressed="true"] {
+  background: var(--lime);
+  color: var(--ink);
+}
+.bill-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bill-filter-row .catalog-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.icon-select {
+  flex: none;
+  position: relative;
+}
+.icon-select[data-active="true"] {
+  background: var(--soft-sage);
+  border-color: var(--success);
+}
+.icon-select select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.icon-select:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+[data-unsaved-review] {
+  min-height: calc(100dvh - 20px);
+  display: flex;
+  flex-direction: column;
+}
+.sticky-action-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.sticky-action-footer > [role="alert"] {
+  flex-basis: 100%;
+}
+.sticky-action-footer .button {
   flex: 1;
 }
-.home-activity-controls button[aria-haspopup="dialog"] .icon {
-  transform: rotate(90deg);
+.home-activity-card {
+  padding: 12px;
+}
+.home-activity-card .home-activity-meta {
+  justify-content: space-between;
+}
+.home-activity-card .home-activity-top {
+  align-items: center;
+  margin-block: 4px;
+}
+.activity-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+}
+.home-kind {
+  background: var(--soft-sage);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 650;
+}
+.home-activity-card .home-activity-amounts {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+}
+.home-activity-amounts dd {
+  font-size: 15px;
+}
+.activity-state {
+  margin-inline-start: auto;
+}
+.bill-actions {
+  flex: none;
+  position: relative;
+}
+.bill-action-notice {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius);
+  padding: 6px;
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: min(230px, 70vw);
+}
+.party-detail-balance {
+  margin-block: 8px;
+}
+.party-detail-balance dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.party-detail-balance dd {
+  margin: 0;
+  color: var(--success);
+  font-size: 1.35rem;
+  font-weight: 800;
 }

@@ -82,7 +82,7 @@ const strings = {
     "பொருள் பெயர், அலகு, விலைகள், வரிகள் மற்றும் தள்ளுபடிகளைச் சரிபார்க்கவும்.",
   ],
   export: ["Export CSV", "CSV ஏற்றுமதி"],
-  import: ["Import CSV", "CSV இறக்குமதி"],
+  import: ["Import", "இறக்குமதி"],
   template: ["Download template", "மாதிரி கோப்பைப் பதிவிறக்குக"],
   chooseFile: ["Choose an item CSV", "பொருள் CSV கோப்பைத் தேர்ந்தெடுக்கவும்"],
   importHelp: [

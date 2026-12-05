@@ -68,7 +68,7 @@ assert.match(phone, /^900000001[345]$/);
     await page.locator("input[name=name]").fill("New QA customer");
     await button("Save").click();
     await page.getByText("New QA customer", { exact: true }).waitFor();
-    await button("Suppliers").click();
+    await button("Suppliers (0)").click();
     await button("+ Add Supplier").click();
     await page.locator("input[name=name]").fill("New QA supplier");
     await button("Save").click();
@@ -81,6 +81,7 @@ assert.match(phone, /^900000001[345]$/);
     await page.locator("input[name=purchasePrice]").fill("350");
     await button("Save").click();
     await page.getByText("New QA cement", { exact: true }).waitFor();
+    await link("Home").click();
     await link(shopA).click();
     await link("Create business").click();
     await create(shopB);
@@ -89,6 +90,7 @@ assert.match(phone, /^900000001[345]$/);
       await page.getByText("New QA cement", { exact: true }).count(),
       0,
     );
+    await link("Home").click();
     await link(shopB).click();
     await button(shopA).click();
     await link("Items").click();

@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Card } from "../../components/ui";
@@ -133,7 +134,10 @@ export function InvoicePage({
   const paper = doc?.snapshot.paper;
   return (
     <section className="finance-page invoice-page">
-      <h1 className="invoice-controls">{l("Sales invoice", "விற்பனை ரசீது")}</h1>
+      <SectionHeader
+        className="invoice-controls"
+        title={l("Sales invoice", "விற்பனை ரசீது")}
+      />
       <RecordsState status={records.status} retry={records.reload} />
       {message && <p role="alert">{message}</p>}
       {data && !doc && (

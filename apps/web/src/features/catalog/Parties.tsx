@@ -8,8 +8,14 @@ import { Icon } from "../../components/Icon";
 import { ActivityCard } from "../finance/ActivityCard";
 import { ExportBills } from "../finance/ExportBills";
 import { Money } from "../finance/shared";
-import { useCallback, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, Field } from "../../components/ui";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Button,
+  Card,
+  Dialog,
+  Field,
+  SegmentedTabs,
+} from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { useCatalogCopy } from "./copy";
 import { downloadCsv } from "./csv";
@@ -22,10 +28,12 @@ export function PartiesPage({
   service,
   finance,
   recycle = false,
+  invoices = false,
 }: {
   service: CatalogService;
   finance?: FinanceService;
   recycle?: boolean;
+  invoices?: boolean;
 }) {
   const { t, label, locale } = useCatalogCopy();
   const { activeBusiness } = useBusiness();
@@ -103,7 +111,6 @@ export function PartiesPage({
     (party?.kind ?? kind) === "customer" ? "receivable" : "payable",
   );
   const add = label(kind === "customer" ? "addCustomer" : "addSupplier");
-  const plural = label(kind === "customer" ? "customers" : "suppliers");
   const details = label(
     (party?.kind ?? kind) === "customer"
       ? "customerDetails"
@@ -210,53 +217,47 @@ export function PartiesPage({
   if (party && records.status === "ready")
     return (
       <>
-        <div className="catalog-title">
-          <Button
-            aria-label={label("back")}
-            title={label("back")}
-            onClick={() => setSelected(null)}
-          >
-            <Icon name="back" />
-          </Button>
-          <h1>{details}</h1>
-          {writable && (
-            <Button
-              aria-label={locale === "ta" ? "விருப்பங்கள்" : "Party options"}
-              aria-haspopup="dialog"
-              onClick={() => setPartyMenu(true)}
-            >
-              <Icon name="more" />
-            </Button>
-          )}
-          {finance && (
-            <ExportBills
-              service={finance}
-              shop={businessId}
-              filters={{ from: "", to: "", kind: "", party: party.id }}
-            />
-          )}{" "}
-          {finance && (
-            <ExportBills
-              service={finance}
-              ledger
-              shop={businessId}
-              filters={{ from: "", to: "", kind: "", party: party.id }}
-            />
-          )}
-        </div>
-        <Card className="party-details">
-          <h2>{party.name}</h2>
-          {finance && (
-            <p className="party-amount">
-              {balanceLabel} ·{" "}
-              {balances.status === "ready" ? (
-                <Money value={due.get(party.id) ?? 0} />
-              ) : (
-                "—"
+        <SectionHeader
+          title={details}
+          back={{ label: label("back"), onClick: () => setSelected(null) }}
+          actions={
+            <>
+              {finance && (
+                <ExportBills
+                  service={finance}
+                  shop={businessId}
+                  filters={{ from: "", to: "", kind: "", party: party.id }}
+                />
               )}
-            </p>
-          )}
-          {party.phone && <p>{party.phone}</p>}
+              {writable && (
+                <Button
+                  aria-label={locale === "ta" ? "விருப்பங்கள்" : "Party options"}
+                  aria-haspopup="dialog"
+                  onClick={() => setPartyMenu(true)}
+                >
+                  <Icon name="options" />
+                </Button>
+              )}
+            </>
+          }
+        />
+        <PartyDetails
+          name={party.name}
+          phone={party.phone}
+          balance={
+            finance
+              ? {
+                  label: balanceLabel,
+                  amount:
+                    balances.status === "ready" ? (
+                      <Money value={due.get(party.id) ?? 0} />
+                    ) : (
+                      "—"
+                    ),
+                }
+              : undefined
+          }
+        >
           {party.kind === "customer" &&
             balances.status === "ready" &&
             party.phone &&
@@ -292,10 +293,9 @@ export function PartiesPage({
               </Link>
             </div>
           )}
-          <p className="catalog-subtle">
-            {label(party.archived ? "archived" : "active")}
-          </p>
-          {party.has_transactions && <p>{label("locked")}</p>}
+          {party.archived && (
+            <p className="catalog-subtle">{label("archived")}</p>
+          )}
           {finance ? (
             <Link to={`/finance/ledger?side=${party.kind}&party=${party.id}`}>
               {financeLabel(
@@ -376,7 +376,7 @@ export function PartiesPage({
               </div>{" "}
             </Dialog>
           )}
-        </Card>
+        </PartyDetails>
         {finance && (
           <>
             <h2>{financeLabel("recent")}</h2>
@@ -385,7 +385,7 @@ export function PartiesPage({
               <p>{financeLabel("noBills")}</p>
             )}
             {history.rows.slice(0, 50).map((row) => (
-              <ActivityCard key={row.id} row={row} currentBalance />
+              <ActivityCard key={row.id} row={row} invoices={invoices} />
             ))}
             {pages.length > 0 && (
               <Button onClick={() => setHistoryPage(pages.slice(0, -1))}>
@@ -411,15 +411,15 @@ export function PartiesPage({
 
   return (
     <section className="catalog-page parties-page">
-      <div className="catalog-title">
-        <h1>
-          {recycle
+      <SectionHeader
+        title={
+          recycle
             ? locale === "ta"
               ? "மீட்புப் பெட்டி"
               : "Recycle Bin"
-            : t.parties}
-        </h1>
-        <div className="access-links">
+            : t.parties
+        }
+        actions={
           <Button
             aria-label={label("export")}
             title={label("export")}
@@ -438,50 +438,39 @@ export function PartiesPage({
           >
             <Icon name="export" />
           </Button>
-        </div>
-      </div>
-      <div
-        className="catalog-tabs"
-        role="group"
-        aria-label={label("partyType")}
-      >
-        <Button
-          primary={kind === "customer"}
-          aria-pressed={kind === "customer"}
-          onClick={() => {
-            setKind("customer");
-            setSelected(null);
-          }}
-        >
-          {label("customers")}
-        </Button>
-        <Button
-          primary={kind === "supplier"}
-          aria-pressed={kind === "supplier"}
-          onClick={() => {
-            setKind("supplier");
-            setSelected(null);
-          }}
-        >
-          {label("suppliers")}
-        </Button>
-      </div>
+        }
+      />
+      <SegmentedTabs<PartyKind>
+        label={label("partyType")}
+        value={kind}
+        options={(["customer", "supplier"] as const).map((value) => ({
+          value,
+          label: label(value === "customer" ? "customers" : "suppliers"),
+          count:
+            !recycle && records.status === "ready"
+              ? records.rows.filter(
+                  (row) => row.kind === value && !row.archived,
+                ).length
+              : undefined,
+        }))}
+        onChange={(value) => {
+          setKind(value);
+          setSelected(null);
+        }}
+      />
       <Search
         value={queries[kind]}
         change={(query) => setQueries({ ...queries, [kind]: query })}
         label={label("searchParties")}
         clear={t.close}
       />
-      <div className="catalog-heading">
-        <h2>{plural}</h2>
-        {recycle && (
-          <small>
-            {locale === "ta"
-              ? "காப்பகத் தேதி பதிவு செய்யப்படவில்லை"
-              : "Archive dates were not recorded."}
-          </small>
-        )}
-      </div>
+      {recycle && (
+        <small>
+          {locale === "ta"
+            ? "காப்பகத் தேதி பதிவு செய்யப்படவில்லை"
+            : "Archive dates were not recorded."}
+        </small>
+      )}
       <RecordsState status={records.status} retry={records.reload} />
       {finance && (
         <RecordsState status={balances.status} retry={balances.reload} />
@@ -545,5 +534,31 @@ export function PartiesPage({
         )}
       </div>
     </section>
+  );
+}
+
+function PartyDetails({
+  name,
+  phone,
+  balance,
+  children,
+}: {
+  name: string;
+  phone: string | null;
+  balance?: { label: string; amount: ReactNode };
+  children: ReactNode;
+}) {
+  return (
+    <Card className="party-details">
+      <h2>{name}</h2>
+      {phone && <p>{phone}</p>}
+      {balance && (
+        <dl className="party-detail-balance">
+          <dt>{balance.label}</dt>
+          <dd>{balance.amount}</dd>
+        </dl>
+      )}
+      {children}
+    </Card>
   );
 }

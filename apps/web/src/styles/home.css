@@ -10,8 +10,8 @@ main:has(.home-dashboard) {
   padding-block: max(11px, env(safe-area-inset-top)) 5px;
 }
 .home-header .active-shop strong {
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 650;
 }
 .home-header .active-shop .icon {
   width: 15px;
@@ -220,9 +220,6 @@ main:has(.home-dashboard) {
   border-top: 1px solid var(--border);
   padding-top: 8px;
 }
-.home-activity-amounts.home-trade {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .home-activity-amounts dt {
   color: var(--muted);
   font-size: 10px;
@@ -234,9 +231,6 @@ main:has(.home-dashboard) {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.home-trade > div:last-child dd {
-  color: var(--home-warm-ink);
-}
 .home-reports {
   margin-top: 14px;
 }
@@ -244,27 +238,4 @@ main:has(.home-dashboard) {
   cursor: pointer;
   color: var(--success);
   padding-block: 10px;
-}
-main:has(.home-dashboard) ~ .floating-action {
-  background: var(--lime-active);
-}
-
-/* Reserve a separate area for the dock and action, as in the approved frame. */
-#root:has(.home-dashboard) {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-}
-.home-header,
-main:has(.home-dashboard) {
-  width: 100%;
-}
-main:has(.home-dashboard) {
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  overscroll-behavior-y: contain;
-  padding-bottom: var(--space-4);
-  margin-bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
 }

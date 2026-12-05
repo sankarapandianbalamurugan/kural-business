@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button, Card, Field } from "../../components/ui";
@@ -164,7 +165,7 @@ export function DetailedReports({
   const items = options.rows[0]?.items ?? [];
   return (
     <section className="finance-page detailed-reports">
-      <h1>{label("reportDetails")}</h1>
+      <SectionHeader title={label("reportDetails")} />
       <RecordsState status={options.status} retry={options.reload} />
       <Card>
         <fieldset disabled={exporting}>

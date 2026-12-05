@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, Field } from "../../components/ui";
@@ -147,7 +148,9 @@ export function OpeningStockImport({ service }: { service: CatalogService }) {
   }
   return (
     <section className="finance-page stock-import-page">
-      <h1>{l("Import opening stock", "தொடக்க இருப்பை இறக்குமதி செய்க")}</h1>
+      <SectionHeader
+        title={l("Import opening stock", "தொடக்க இருப்பை இறக்குமதி செய்க")}
+      />
       <RecordsState status={items.status} retry={items.reload} />
       <Card>
         <p>

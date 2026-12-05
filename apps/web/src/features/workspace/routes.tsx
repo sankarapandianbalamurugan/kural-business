@@ -1,3 +1,5 @@
+import { WorkspaceBack } from "../../components/workspaceBack";
+import { SectionHeader } from "../../components/SectionHeader";
 import { LogoutDialog } from "../auth/routes";
 import { useVoiceCopy } from "../voice/copy";
 import { FinanceLinks } from "../finance/Reports";
@@ -26,7 +28,7 @@ export function WorkspaceShell({
   voice?: boolean;
 }) {
   const { label: voiceLabel } = useVoiceCopy();
-  const { label } = useFinanceCopy();
+  const { label, locale } = useFinanceCopy();
   const { pathname, search } = useLocation();
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -39,67 +41,80 @@ export function WorkspaceShell({
   const [actionsOpen, setActionsOpen] = useState(false);
   const financialActions =
     finance &&
-    (["/", "/parties", "/bills"].includes(pathname) ||
-      pathname === "/items" ||
+    (["/", "/parties", "/bills", "/items"].includes(pathname) ||
       /^\/bills\/[^/]+$/.test(pathname));
+  const showAction =
+    !activeForm &&
+    (financialActions || (!finance && !secondary && pathname !== "/more"));
+  const back = secondary
+    ? {
+        label: locale === "ta" ? "பின்னால்" : "Back",
+        onClick: () => {
+          if (window.history.state?.idx > 0) navigate(-1);
+          else
+            navigate(
+              pathname.startsWith("/bills/") ||
+                pathname.startsWith("/transactions/")
+                ? "/bills"
+                : pathname.startsWith("/items/")
+                  ? "/items"
+                  : "/more",
+            );
+        },
+      }
+    : null;
+  const actionLabel = finance
+    ? locale === "ta"
+      ? "புதிய விற்பனை"
+      : "Add New Sale"
+    : t.moreActions;
   const canPost =
     activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   return (
     <>
-      <header
-        className={
-          pathname === "/"
-            ? "site-header home-header"
-            : "site-header reference-header"
-        }
-      >
-        {secondary && (
-          <Button
-            title={t.back}
-            aria-label={t.back}
-            onClick={() => {
-              if (window.history.state?.idx > 0) navigate(-1);
-              else
-                navigate(
-                  pathname.startsWith("/bills/") ||
-                    pathname.startsWith("/transactions/")
-                    ? "/bills"
-                    : "/more",
-                );
-            }}
-          >
-            <Icon name="back" />
-          </Button>
-        )}
-        <Link className="active-shop" to="/businesses">
-          <strong>{activeBusiness?.name}</strong>
-          <Icon name="chevron" />
-        </Link>
-      </header>
-      <main className={pathname === "/" ? undefined : "reference-workspace"}>
-        <Outlet />
-      </main>
-      {!activeForm && (!finance || (financialActions && canPost)) && (
+      {pathname === "/" && (
+        <header className="site-header home-header">
+          <Link className="active-shop" to="/businesses">
+            <strong>{activeBusiness?.name}</strong>
+            <Icon name="chevron" />
+          </Link>
+        </header>
+      )}
+      <WorkspaceBack.Provider value={back}>
+        <main
+          className={
+            pathname === "/"
+              ? "workspace-content"
+              : "workspace-content reference-workspace"
+          }
+          data-secondary={secondary || undefined}
+        >
+          <Outlet />
+        </main>
+      </WorkspaceBack.Provider>
+      {showAction && (!finance || canPost) && (
         <Button
           primary
           className="floating-action"
-          aria-label={t.moreActions}
+          aria-label={actionLabel}
           aria-haspopup="dialog"
           aria-expanded={actionsOpen}
           onClick={() => setActionsOpen(true)}
         >
           <Icon name="plus" />
-          <span>{finance ? label("sale") : t.moreActions}</span>
+          <span>{actionLabel}</span>
         </Button>
       )}
-      <nav className="dock" aria-label={t.navigation}>
-        {sections.map(({ key, path }) => (
-          <NavLink key={key} to={path} end>
-            <Icon name={key} />
-            <span>{t[key]}</span>
-          </NavLink>
-        ))}
-      </nav>
+      {!secondary && (
+        <nav className="dock" aria-label={t.navigation}>
+          {sections.map(({ key, path }) => (
+            <NavLink key={key} to={path} end>
+              <Icon name={key} />
+              <span>{t[key]}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {actionsOpen && (
         <Dialog
           title={t.moreActions}
@@ -181,22 +196,20 @@ export function WorkspacePage({
   const { t, locale } = useLocale();
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
-  const { activeBusiness } = useBusiness();
   const [logout, setLogout] = useState(false);
   if (section.key === "more") {
     return (
       <section className="reference-more">
-        <h1>{t.more}</h1>
+        <SectionHeader title={t.more} />
         {settings && (
           <Link className="reference-shop-card" to="/settings/shop">
             <span className="catalog-avatar" aria-hidden="true">
-              {Array.from(activeBusiness?.name ?? "")[0]?.toUpperCase()}
+              <Icon name="home" />
             </span>
             <span>
-              <strong>{activeBusiness?.name}</strong>
-              <small>
+              <strong>
                 {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
-              </small>
+              </strong>
             </span>
             <Icon name="chevron" />
           </Link>
@@ -285,7 +298,7 @@ export function WorkspacePage({
   }
   return (
     <>
-      <h1>{t[section.key]}</h1>
+      <SectionHeader title={t[section.key]} />
       <Card tone={section.key === "home" ? "primary" : "surface"}>
         <h2>{t.foundation}</h2>
         <p>{t[section.description]}</p>

@@ -136,6 +136,8 @@ it("shows the branded splash until session restoration and restores authorized s
   expect(screen.queryByRole("navigation")).toBeNull();
   await act(async () => restore(userId));
   expect(await screen.findByRole("heading", { name: "Items" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: secondShop.name })).toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: "Home" }));
   expect(screen.getByRole("link", { name: secondShop.name })).toBeTruthy();
 });
 
@@ -382,13 +384,15 @@ it("creates and searches customers and suppliers through the selected shop", asy
     target: { value: "98765" },
   });
   expect(screen.getByRole("button", { name: /Example Customer/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Suppliers" }));
+  fireEvent.click(screen.getByRole("button", { name: "Suppliers (0)" }));
   fireEvent.click(screen.getByRole("button", { name: /Add Supplier/ }));
   fireEvent.change(screen.getByLabelText("Name", { exact: true }), {
     target: { value: "Example Supplier" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("button", { name: /Example Supplier/ });
+  expect(screen.getByRole("button", { name: "Suppliers (1)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Customers (1)" })).toBeTruthy();
   expect(catalog.createParty.mock.calls).toEqual([
     [
       shop.id,
@@ -447,6 +451,7 @@ it("clears catalog records on shop switch and hides actions from a viewer", asyn
   expect(
     await screen.findByRole("button", { name: /Owner Shop Party/ }),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Home" }));
   fireEvent.click(screen.getByRole("link", { name: shop.name }));
   fireEvent.click(await screen.findByRole("button", { name: secondShop.name }));
   fireEvent.click(await screen.findByRole("link", { name: "Parties" }));
@@ -591,4 +596,56 @@ it("keeps a failed account edit dirty and clears the navigation warning after a 
   ).toBeTruthy();
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(saveAccount).toHaveBeenLastCalledWith("Meena R", "en");
+});
+
+it("updates unfiltered active party counts after archive and restore", async () => {
+  const { services } = fixture();
+  const catalog = catalogFixture();
+  const customer = {
+    id: "archive-customer",
+    name: "Archive Customer",
+    kind: "customer" as const,
+    archived: false,
+    phone: null,
+    has_transactions: false,
+  };
+  catalog.listParties.mockImplementation(async () => [{ ...customer }]);
+  catalog.archiveParty.mockImplementation(async (_business, _id, archived) => {
+    customer.archived = archived;
+  });
+  renderAt("/parties", { ...services, catalog });
+  await screen.findByRole("button", { name: "Customers (1)" });
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "missing" },
+  });
+  expect(screen.getByRole("button", { name: "Customers (1)" })).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Archive Customer/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Party options" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Archive" }),
+  );
+  await screen.findByRole("button", { name: "Customers (0)" });
+
+  fireEvent.click(screen.getByRole("link", { name: "More" }));
+  fireEvent.click(screen.getByRole("link", { name: "Recycle Bin" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Archive Customer/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Party options" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Restore" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: /Archive Customer/ }),
+    ).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("link", { name: "Parties" }));
+  expect(
+    await screen.findByRole("button", { name: "Customers (1)" }),
+  ).toBeTruthy();
 });

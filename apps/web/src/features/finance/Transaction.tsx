@@ -1,3 +1,4 @@
+import { SectionHeader } from "../../components/SectionHeader";
 import { markFormSaved } from "../../app/FormNavigationGuard";
 import { correctionKey, readCorrection, writeCorrection } from "./correction";
 import { CreateItemDialog } from "../catalog/CreateItemDialog";
@@ -21,7 +22,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Button, Card } from "../../components/ui";
+import { StickyActionFooter, Button, Card } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
 import { useSession } from "../auth/session";
 import type { CatalogService } from "../catalog/service";
@@ -490,7 +491,7 @@ function Editor({
   if (!recovery)
     return (
       <section className="finance-page transaction-page">
-        <h1>{label(kind)}</h1>
+        <SectionHeader title={label(kind)} />
         {initial.status === "error" && (
           <p role="alert">{label("recoveryLoadError")}</p>
         )}
@@ -500,7 +501,7 @@ function Editor({
   if (recovery.state === "posted")
     return (
       <section className="finance-page transaction-page">
-        <h1>{label("success")}</h1>
+        <SectionHeader title={label("success")} />
         <Card tone="sage" className="transaction-receipt">
           <p role="status">
             <strong>{recovery.result.reference}</strong> ·{" "}
@@ -537,7 +538,7 @@ function Editor({
   if (recovery.state === "review_required")
     return (
       <section className="finance-page transaction-page">
-        <h1>{label("review")}</h1>
+        <SectionHeader title={label("review")} />
         <Card>
           <p role="alert">{label("stale")}</p>
           <Button
@@ -555,7 +556,7 @@ function Editor({
   if (recovery.state === "pending" || uncertain)
     return (
       <section className="finance-page transaction-page">
-        <h1>{label("recovery")}</h1>
+        <SectionHeader title={label("recovery")} />
         <Card>
           <p role="alert">{label("unknown")}</p>
           <Button
@@ -575,10 +576,23 @@ function Editor({
     expected !== null &&
     expected.toString() !== review.quote.total_paise &&
     acceptedTotal !== review.quote.confirmation;
-  if (review)
+  if (review) {
+    const edit = () => {
+      if (pending) return;
+      setReview(null);
+      setNotice(null);
+    };
     return (
       <section className="finance-page transaction-page" data-unsaved-review>
-        <h1>{label("review")}</h1>
+        <SectionHeader
+          title={l("Review Transaction", "பரிவர்த்தனையைச் சரிபார்க்கவும்")}
+          back={{ label: l("Back", "பின்னால்"), onClick: edit }}
+          actions={
+            <Button disabled={pending} onClick={edit}>
+              {l("Edit", "திருத்து")}
+            </Button>
+          }
+        />
         {storageError && (
           <p role="alert">
             {l(
@@ -602,59 +616,49 @@ function Editor({
             options={rows}
             payload={review.payload}
           />
-          <div className="access-links transaction-actions">
-            {totalMismatch ? (
-              <>
-                <p role="alert">{voiceLabel("mismatch")}</p>
-                <Button
-                  primary
-                  disabled={pending}
-                  onClick={() => setAcceptedTotal(review.quote.confirmation)}
-                >
-                  {voiceLabel("useCalculated")}
-                </Button>
-              </>
-            ) : review.quote.requires_advance_confirmation ? (
+        </Card>
+        <StickyActionFooter>
+          {totalMismatch ? (
+            <>
+              <p role="alert">{voiceLabel("mismatch")}</p>
               <Button
                 primary
                 disabled={pending}
-                onClick={() =>
-                  void getReview({ ...review.payload, allow_advance: true })
-                }
+                onClick={() => setAcceptedTotal(review.quote.confirmation)}
               >
-                {label("advanceApproval")}
+                {voiceLabel("useCalculated")}
               </Button>
-            ) : (
-              <Button primary disabled={pending} onClick={send}>
-                {pending
-                  ? t.working
-                  : locale === "ta"
-                    ? "உறுதிசெய்து சேமி"
-                    : "Confirm & Save"}
-              </Button>
-            )}
+            </>
+          ) : review.quote.requires_advance_confirmation ? (
             <Button
+              primary
               disabled={pending}
-              onClick={() => {
-                setReview(null);
-                setNotice(null);
-              }}
+              onClick={() =>
+                void getReview({ ...review.payload, allow_advance: true })
+              }
             >
-              {label("edit")}
+              {label("advanceApproval")}
             </Button>
-            {!pending && (
-              <Link className="button" to="/bills">
-                {label("cancelDraft")}
-              </Link>
-            )}
-          </div>
-        </Card>
+          ) : (
+            <Button primary disabled={pending} onClick={send}>
+              {pending
+                ? t.working
+                : locale === "ta"
+                  ? "உறுதிசெய்து சேமி"
+                  : "Confirm & Save"}
+            </Button>
+          )}
+          <Button disabled={pending} onClick={() => navigate("/bills")}>
+            {l("Cancel", "ரத்து செய்க")}
+          </Button>
+        </StickyActionFooter>
       </section>
     );
+  }
 
   return (
     <section className="finance-page transaction-page">
-      <h1>{label(kind)}</h1>
+      <SectionHeader title={label(kind)} />
       {correction && (
         <Card>
           <p>
