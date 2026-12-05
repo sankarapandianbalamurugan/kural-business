@@ -67,3 +67,49 @@ describe("invoice documents", () => {
     expect(invoiceText({ ...doc, reversed: true })[0]).toMatch(/^VOID/);
   });
 });
+
+it("renders invoice identity, contacts, item amounts and tax in both languages", () => {
+  const invoice = {
+    ...doc,
+    snapshot: {
+      ...doc.snapshot,
+      address: "Erode, Tamil Nadu",
+      email: "shop@example.test",
+      phone: "+910000000001",
+      customerPhone: "+910000000002",
+      footer: "Thank you · நன்றி",
+      lines: [
+        {
+          name: "சிமெண்ட்",
+          unit: "bag",
+          quantity: "1000",
+          price: "15000",
+          discount: "100",
+          tax: "100",
+          taxRate: "1000",
+          total: "15000",
+        },
+      ],
+    },
+  };
+  for (const tamil of [true, false]) {
+    const content = invoiceText(invoice, tamil).join("\n");
+    for (const expected of [
+      doc.number,
+      "2026-12-03",
+      "2026-12-04",
+      "Erode, Tamil Nadu",
+      "shop@example.test",
+      "+910000000001",
+      "+910000000002",
+      "மீனா",
+      "சிமெண்ட்",
+      "1.000 bag",
+      "₹150.00",
+      "₹1.00",
+      "10.00%",
+      "நன்றி",
+    ])
+      expect(content).toContain(expected);
+  }
+});

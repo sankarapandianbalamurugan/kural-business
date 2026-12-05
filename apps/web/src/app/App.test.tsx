@@ -8,11 +8,19 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import {
+  createMemoryRouter,
+  Link,
+  MemoryRouter,
+  RouterProvider,
+} from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../i18n/LocaleProvider";
 import type { Business, Services } from "../lib/services";
 import { App } from "./App";
+import { FormNavigationGuard } from "./FormNavigationGuard";
+import { AccountPage } from "../features/settings/SettingsPages";
+import type { SettingsService } from "../features/settings/service";
 
 const shop: Business = { id: "shop-a", name: "Test shop A", role: "owner" };
 const secondShop: Business = {
@@ -509,4 +517,78 @@ it("locks the displayed item unit after stock activity while allowing prices to 
       expect.objectContaining({ unit: "Bag", sale_paise: 1200 }),
     ),
   );
+});
+
+it.each([
+  ["en", "Frequently asked questions", "Can I correct a posted bill?"],
+  ["ta", "அடிக்கடி கேட்கப்படும் கேள்விகள்", "பதிவு செய்த ரசீதைத் திருத்தலாமா?"],
+])("offers transaction help in %s", async (locale, heading, question) => {
+  localStorage.setItem(localeKey, locale);
+  renderAt("/help", fixture().services);
+  expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
+  const summary = screen.getByText(question);
+  expect(summary.tagName).toBe("SUMMARY");
+  expect(summary.closest("details")?.textContent).toContain(question);
+  expect(
+    screen
+      .getAllByRole("link")
+      .some((link) => link.getAttribute("href") === "/account"),
+  ).toBe(false);
+});
+
+it("keeps a failed account edit dirty and clears the navigation warning after a successful retry", async () => {
+  const saveAccount = vi
+    .fn<SettingsService["saveAccount"]>()
+    .mockRejectedValueOnce(new Error("save failed"))
+    .mockResolvedValueOnce(undefined);
+  const service: SettingsService = {
+    account: async () => ({
+      profile: { display_name: "Meena", preferred_language: "en" },
+      closure: null,
+      owned: 1,
+    }),
+    saveAccount,
+    requestClosure: vi.fn(),
+    shop: vi.fn(),
+    save: vi.fn(),
+    defaults: vi.fn(),
+    setLanguage: vi.fn(),
+  };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <h1>Home destination</h1> },
+      {
+        path: "/account",
+        element: (
+          <>
+            <FormNavigationGuard />
+            <AccountPage service={service} />
+            <Link to="/">Return home</Link>
+          </>
+        ),
+      },
+    ],
+    { initialEntries: ["/account"] },
+  );
+  render(
+    <LocaleProvider>
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  );
+  fireEvent.input(await screen.findByLabelText("Display name"), {
+    target: { value: "Meena R" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  await screen.findByText("Could not save. Try again.");
+  fireEvent.click(screen.getByRole("link", { name: "Return home" }));
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+  await screen.findByText("Saved.");
+  fireEvent.click(screen.getByRole("link", { name: "Return home" }));
+  expect(
+    await screen.findByRole("heading", { name: "Home destination" }),
+  ).toBeTruthy();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(saveAccount).toHaveBeenLastCalledWith("Meena R", "en");
 });

@@ -1,3 +1,4 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
 import { useCallback, useState, type FormEvent } from "react";
 import { Button, Card } from "../../components/ui";
 import { useBusiness } from "../businesses/context";
@@ -22,7 +23,8 @@ export function VoiceSettingsPage({ service }: { service: VoiceService }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || business?.role !== "owner") return;
-    const form = new FormData(event.currentTarget);
+    const control = event.currentTarget;
+    const form = new FormData(control);
     setSaving(true);
     try {
       await service.save(shop, {
@@ -30,6 +32,7 @@ export function VoiceSettingsPage({ service }: { service: VoiceService }) {
         match: form.has("match"),
         ask: form.has("ask"),
       });
+      markFormSaved(control);
       setNotice("saved");
       records.reload();
     } catch {

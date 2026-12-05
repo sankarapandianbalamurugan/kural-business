@@ -114,6 +114,11 @@ export function ShopSettingsPage({ service }: { service: SettingsService }) {
         p_mime: upload ? "image/jpeg" : null,
       };
       await service.save(shop, input);
+      const logoControl = form.elements.namedItem("logo");
+      if (logoControl instanceof HTMLInputElement) logoControl.value = "";
+      const removeControl = form.elements.namedItem("removeLogo");
+      if (removeControl instanceof HTMLInputElement)
+        removeControl.checked = false;
       markFormSaved(form);
       setNotice(l("Shop settings saved.", "கடை அமைப்புகள் சேமிக்கப்பட்டன."));
       records.reload();
@@ -354,35 +359,39 @@ export function AccountPage({ service }: { service: SettingsService }) {
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                const fields = new FormData(event.currentTarget);
+                const form = event.currentTarget;
+                const fields = new FormData(form);
                 const name = String(fields.get("name") ?? "").trim();
                 const language = fields.get("language") === "ta" ? "ta" : "en";
                 void run(async () => {
                   await service.saveAccount(name, language);
+                  markFormSaved(form);
                   changeLocale(language);
                 });
               }}
             >
-              <Field
-                name="name"
-                label={l("Display name", "காட்சிப் பெயர்")}
-                required
-                maxLength={100}
-                defaultValue={data.profile?.display_name ?? ""}
-              />
-              <label className="field">
-                {t.language}
-                <select
-                  name="language"
-                  defaultValue={data.profile?.preferred_language ?? locale}
-                >
-                  <option value="en">English</option>
-                  <option value="ta">தமிழ்</option>
-                </select>
-              </label>
-              <Button primary type="submit" disabled={busy}>
-                {l("Save profile", "சுயவிவரத்தைச் சேமி")}
-              </Button>
+              <fieldset disabled={busy}>
+                <Field
+                  name="name"
+                  label={l("Display name", "காட்சிப் பெயர்")}
+                  required
+                  maxLength={100}
+                  defaultValue={data.profile?.display_name ?? ""}
+                />
+                <label className="field">
+                  {t.language}
+                  <select
+                    name="language"
+                    defaultValue={data.profile?.preferred_language ?? locale}
+                  >
+                    <option value="en">English</option>
+                    <option value="ta">தமிழ்</option>
+                  </select>
+                </label>
+                <Button primary type="submit" disabled={busy}>
+                  {l("Save profile", "சுயவிவரத்தைச் சேமி")}
+                </Button>
+              </fieldset>
             </form>
           </Card>
           <Card>
@@ -430,7 +439,7 @@ export function AccountPage({ service }: { service: SettingsService }) {
   );
 }
 
-export function HelpPage() {
+export function HelpPage({ accountAvailable }: { accountAvailable: boolean }) {
   const { l, t } = useText();
   const phone = String(import.meta.env.VITE_SUPPORT_PHONE ?? "");
   const valid = /^\+[1-9][0-9]{7,14}$/.test(phone);
@@ -468,6 +477,55 @@ export function HelpPage() {
           <Link to="/terms">{t.terms}</Link>
           <Link to="/privacy">{t.privacy}</Link>
         </div>
+      </Card>
+      <Card>
+        <h2>{l("Frequently asked questions", "அடிக்கடி கேட்கப்படும் கேள்விகள்")}</h2>
+        <details>
+          <summary>
+            {l("Can I correct a posted bill?", "பதிவு செய்த ரசீதைத் திருத்தலாமா?")}
+          </summary>
+          <p>
+            {l(
+              "Open the bill in Bills to see the available correction actions. A reversal keeps the original in your history. Review and confirm any replacement separately.",
+              "கிடைக்கும் திருத்தச் செயல்களைப் பார்க்க ரசீதுகள் பகுதியில் ரசீதைத் திறக்கவும். திருப்புப் பதிவு அசல் ரசீதை வரலாற்றில் வைத்திருக்கும். மாற்றுப் பதிவைத் தனியாகச் சரிபார்த்து உறுதிப்படுத்தவும்.",
+            )}
+          </p>
+        </details>
+        <details>
+          <summary>
+            {l(
+              "What if a payment confirmation is interrupted?",
+              "பணம் பதிவிடும்போது இணைப்பு துண்டிக்கப்பட்டால் என்ன செய்வது?",
+            )}
+          </summary>
+          <p>
+            {l(
+              "Return to the same shop and check whether the original request posted before entering it again. Use the recovery prompt if it appears.",
+              "அதே கடைக்குத் திரும்பி, மீண்டும் உள்ளிடும் முன் அசல் கோரிக்கை பதிவானதா எனச் சரிபார்க்கவும். மீட்பு அறிவிப்பு தோன்றினால் அதைப் பயன்படுத்தவும்.",
+            )}
+          </p>
+        </details>
+        <details>
+          <summary>
+            {l(
+              "How do I download a sales invoice?",
+              "விற்பனை ரசீதை எப்படிப் பதிவிறக்குவது?",
+            )}
+          </summary>
+          <p>
+            {l(
+              "Open an eligible sale in Bills, open its invoice, and choose Download PDF once the invoice is issued.",
+              "ரசீதுகள் பகுதியில் தகுதியுள்ள விற்பனையைத் திறக்கவும். அதன் ரசீது வழங்கப்பட்ட பிறகு PDF பதிவிறக்கம் என்பதைத் தேர்ந்தெடுக்கவும்.",
+            )}
+          </p>
+        </details>
+        {accountAvailable && (
+          <div className="access-links">
+            <Link to="/account">
+              {l("Account and closure review", "கணக்கும் மூடல் மதிப்பாய்வும்")}
+            </Link>
+          </div>
+        )}
       </Card>
     </section>
   );

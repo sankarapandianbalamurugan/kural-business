@@ -201,7 +201,12 @@ export function App({
                   element={<ShopSettingsPage service={services.settings} />}
                 />
               )}
-              <Route path="/help" element={<HelpPage />} />
+              <Route
+                path="/help"
+                element={
+                  <HelpPage accountAvailable={Boolean(services?.settings)} />
+                }
+              />
               {services?.voice && services.catalog && (
                 <>
                   <Route
