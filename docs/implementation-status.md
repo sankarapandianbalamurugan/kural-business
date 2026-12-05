@@ -71,3 +71,9 @@ The earlier costing query was cancelled during the large-fixture run. The final 
 ## V0.19
 
 See the [QA report](v0.19-qa-report.md), [functional test matrix](v0.19-functional-test-matrix.md), and [known issues](v0.19-known-issues.md). Device and hosted verification remain separate from local results. The [V0.20 handoff](v0.20-ui-refinement-handoff.md) documents screen behavior and protected financial contracts.
+
+## V0.20.3 beta preparation
+
+See the [product-readiness and beta review package](review/beta-readiness/README.md) for current settings behavior, invoice formats, unresolved product decisions, legal drafts, usability tasks and 126 contract-validated multilingual voice scenarios. English and Tamil Help now covers posted corrections, interrupted payments and PDF downloads. Successful Account and Voice settings saves clear unsaved-form tracking, and successful logo saves clear one-time upload/removal controls.
+
+The hosted preflight passed per the product owner. The exact hosted backup and isolated restore remain mandatory before any approved hosted migration. V0.14 remains in production. Physical printing, device-native sharing, live AI and live SMS require separate verification.
