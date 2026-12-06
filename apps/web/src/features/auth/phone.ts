@@ -30,7 +30,9 @@ export function authError(
     name === "TypeError" ||
     name === "AuthRetryableFetchError" ||
     status === 0 ||
+    status === 408 ||
     status === 502 ||
+    status === 503 ||
     status === 504
   )
     return "networkError";

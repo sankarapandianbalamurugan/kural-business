@@ -265,7 +265,9 @@ it("prevents duplicate submissions and preserves the request ID across a retry",
     .closest("form")!;
   fireEvent.submit(form);
   fireEvent.submit(form);
-  expect(services.businesses.create).toHaveBeenCalledTimes(1);
+  await waitFor(() =>
+    expect(services.businesses.create).toHaveBeenCalledTimes(1),
+  );
   await act(async () => reject(new Error()));
   await screen.findByRole("alert");
   fireEvent.submit(form);

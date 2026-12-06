@@ -1,0 +1,18 @@
+# SMS provider comparison for India
+
+Review date 6 December 2026. Supabase's official source documentation was accessible. Provider pricing pages were blocked by the Cloud proxy, so current India rates, minimum recharge, taxes and contract terms could not be independently verified. Treat all monetary entries below as pending a written quote. No paid account was created.
+
+| Provider | Supabase integration | India setup and delivery checks | Pricing, minimums and abuse controls |
+| --- | --- | --- | --- |
+| Twilio Messaging or Verify | Native Twilio and Twilio Verify paths documented. Messaging uses a configured sender. Verify uses a verification service and its provider-specific behavior. | Confirm an India OTP-capable route, DLT Principal Entity, header and template requirements for that route, and whether Verify meets local sender needs. Complete test delivery across major target carriers. | Ask for SMS segment, number/header and carrier charges, plus any Verify fee per successful verification. Minimum balance, commitment and India taxes unverified. Ask which fraud controls and spend caps apply to the quoted route. |
+| Vonage | Native Vonage SMS provider documented. Verify API would be a separate managed verification integration and needs compatibility review. | Confirm India transactional routing, legal entity registration, DLT identifiers and exact template submission. Ask how the native connector passes route-specific parameters before selecting it. | Ask for INR landed cost per submitted and delivered segment, currency, recharge minimum and discounts. Confirm route fraud controls, throughput and delivery receipts. |
+| MSG91 | Supabase Send SMS Hook is documented as the integration route for an alternate provider such as MSG91. Prefer a send-only approved SMS flow where Supabase retains OTP generation and validation. | Ask for domestic OTP routing, DLT registration assistance, template ID and variable behavior. Verify SMS delivery and reporting before launch. | Ask for minimum credit pack, GST, expiration, failed-delivery billing, segments and any OTP product fees. Confirm limits, IP restrictions, key rotation and delivery callbacks. |
+| Exotel | No built-in connector listed in the checked Supabase guide. Evaluate a Send SMS Hook against the provider's India SMS sending API. | Confirm sender onboarding, transactional OTP availability, DLT template matching and supported volumes under the exact plan. | Ask for minimum contract or recharge, included credits, overage, GST and expiration. Confirm fraud alerts and whether delivery reports are included. |
+
+Shortlist a native provider and a domestic hook provider for comparison. A custom hook requires signature verification, server-only secrets, timeouts, delivery/error mapping and safe retries. Track OTP requests, delivery rate, time to deliver and cost per completed signup. Keep CAPTCHA and Supabase limits enabled independently of provider controls.
+
+Official documentation and quote entry points:
+
+- [Supabase phone authentication](https://supabase.com/docs/guides/auth/phone-login) · [Send SMS Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook) · [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) · [CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha)
+- [Twilio India SMS pricing](https://www.twilio.com/en-us/sms/pricing/in) · [Twilio Verify pricing](https://www.twilio.com/en-us/verify/pricing) · [Twilio India SMS guidelines](https://www.twilio.com/en-us/guidelines/in/sms)
+- [Vonage SMS pricing](https://www.vonage.com/communications-apis/sms/pricing/) · [MSG91 OTP pricing](https://msg91.com/in/pricing/otp) · [Exotel pricing](https://www.exotel.com/pricing/)

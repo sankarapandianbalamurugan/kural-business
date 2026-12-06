@@ -208,19 +208,24 @@ export function OtpVerification() {
     setPending(action);
     setError(null);
     setResent(false);
+    function startCooldown() {
+      const sentAt = Date.now();
+      setNow(sentAt);
+      setChallenge({ phone, resendAt: sentAt + resendDelayMs });
+    }
     try {
       if (action === "verify") {
         await auth.verifyOtp(phone, code);
       } else {
         await auth.requestOtp(phone);
-        const sentAt = Date.now();
-        setNow(sentAt);
-        setChallenge({ phone, resendAt: sentAt + resendDelayMs });
+        startCooldown();
         setCode("");
         setResent(true);
       }
     } catch (failure) {
-      setError(authError(failure, action));
+      const message = authError(failure, action);
+      if (action === "send" && message === "otpRateLimit") startCooldown();
+      setError(message);
     } finally {
       busy.current = false;
       setPending(null);

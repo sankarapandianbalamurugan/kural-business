@@ -5,8 +5,13 @@ import { Button, Field } from "../../components/ui";
 import { useLocale } from "../../i18n/locale";
 import { categories, type Category } from "../../lib/services";
 import { AccessScreen, Startup } from "../auth/layout";
+import { useSession } from "../auth/session";
 import { normalizeIndianMobile } from "../auth/phone";
 import { useBusiness } from "./context";
+import {
+  forgetOnboardingRequest,
+  onboardingRequest,
+} from "./onboardingRequest";
 
 export function RequireBusiness() {
   const { t } = useLocale();
@@ -30,6 +35,7 @@ export function RequireBusiness() {
 export function BusinessOnboarding() {
   const { t, locale } = useLocale();
   const { service, refresh, status, businesses } = useBusiness();
+  const { state } = useSession();
   const navigate = useNavigate();
   const busy = useRef(false);
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -72,14 +78,29 @@ export function BusinessOnboarding() {
       email: read("email"),
       language: locale,
     };
-    const fingerprint = JSON.stringify(input);
-    if (request.current?.fingerprint !== fingerprint)
-      request.current = { fingerprint, id: crypto.randomUUID() };
+
     busy.current = true;
     setPending(true);
     setError(null);
     try {
+      const fingerprint = JSON.stringify([
+        shopName,
+        ownerName,
+        category,
+        phone ?? "",
+        gstin,
+        input.address,
+        input.email,
+      ]);
+      const userId = state.status === "authenticated" ? state.userId : "";
+      const storageKey = `kural-production:onboarding:${userId}`;
+      const persisted = userId
+        ? await onboardingRequest(storageKey, fingerprint)
+        : null;
+      if (request.current?.fingerprint !== fingerprint)
+        request.current = { fingerprint, id: persisted ?? crypto.randomUUID() };
       const id = await service.create(input, request.current.id);
+      forgetOnboardingRequest(storageKey, request.current.id);
       markFormSaved(submittedForm);
       refresh(id);
       navigate("/", { replace: true });
