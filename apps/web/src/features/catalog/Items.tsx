@@ -207,6 +207,11 @@ export function ItemsPage({
               userId: auth.status === "authenticated" ? auth.userId : "",
             },
           });
+        } else if (form === "new") {
+          navigate("/items", {
+            replace: true,
+            state: { itemSaved: input.name },
+          });
         }
       },
     );

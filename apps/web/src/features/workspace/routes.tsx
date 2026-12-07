@@ -27,7 +27,9 @@ export function WorkspaceShell({
 }) {
   const { locale } = useFinanceCopy();
   const { pathname, search, state } = useLocation();
-  const saved = state?.transactionSaved as string | undefined;
+  const saved = (state?.transactionSaved ?? state?.itemSaved) as
+    string | undefined;
+  const savedBill = state?.transactionSavedId as string | undefined;
   const [dismissed, setDismissed] = useState<string>();
   useEffect(() => {
     if (!saved) return;
@@ -127,8 +129,19 @@ export function WorkspaceShell({
       )}
       {saved && saved !== dismissed && (
         <p className="workspace-save-toast" role="status">
-          {locale === "ta" ? "பரிவர்த்தனை சேமிக்கப்பட்டது" : "Transaction saved"} ·{" "}
-          {saved}
+          {state?.itemSaved
+            ? locale === "ta"
+              ? "பொருள் சேமிக்கப்பட்டது"
+              : "Item saved"
+            : locale === "ta"
+              ? "பரிவர்த்தனை சேமிக்கப்பட்டது"
+              : "Transaction saved"}
+          {" · "}
+          {savedBill ? (
+            <Link to={`/bills/${encodeURIComponent(savedBill)}`}>{saved}</Link>
+          ) : (
+            saved
+          )}
         </p>
       )}
       {actionsOpen && (
@@ -197,7 +210,9 @@ export function WorkspacePage({
             </span>
             <Link className="button" to="/settings/shop">
               {activeBusiness.role === "owner"
-                ? label("edit")
+                ? locale === "ta"
+                  ? "திருத்து"
+                  : "Edit"
                 : locale === "ta"
                   ? "கடை அமைப்புகள்"
                   : "Shop settings"}

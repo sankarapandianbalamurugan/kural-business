@@ -271,12 +271,18 @@ function Editor({
   );
   const initial = useRecords(loadSubmission);
   const recovery = submission ?? initial.rows[0];
-  const [completed, setCompleted] = useState<string>();
+  const [completed, setCompleted] = useState<{
+    id: string;
+    reference: string;
+  }>();
   useEffect(() => {
     if (completed)
       navigate(returnTo, {
         replace: true,
-        state: { transactionSaved: completed },
+        state: {
+          transactionSaved: completed.reference,
+          transactionSavedId: completed.id,
+        },
       });
   }, [completed, navigate, returnTo]);
   const [pending, setPending] = useState(false);
@@ -440,7 +446,7 @@ function Editor({
     await service.acknowledge(business, outcome.request);
     setAttempt(null);
     setReview(null);
-    setCompleted(outcome.result.reference);
+    setCompleted(outcome.result);
   }
   function send() {
     void resolve(async () => {
@@ -507,7 +513,7 @@ function Editor({
       setReview(null);
       if (outcome.state === "posted") {
         if (!correction) {
-          setCompleted(outcome.result.reference);
+          setCompleted(outcome.result);
           return;
         }
         setKind(initialKind);
