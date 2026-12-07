@@ -52,9 +52,9 @@ export function ActivityCard({
             </dd>
           </div>
         )}
-        {row.status === "reversed" && (
+        {(row.status === "reversed" || row.status === "paid") && (
           <div className="activity-state">
-            <dt>{label("reversed")}</dt>
+            <dt>{label(row.status)}</dt>
           </div>
         )}
       </dl>

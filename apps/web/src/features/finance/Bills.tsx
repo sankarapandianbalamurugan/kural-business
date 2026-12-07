@@ -56,7 +56,8 @@ function BillAmounts({ bill }: { bill: Activity }) {
           label("pending"),
           bill.outstanding_paise !== null ? (
             <Money value={bill.outstanding_paise} />
-          ) : bill.kind === "sale" && bill.status === "paid" ? (
+          ) : (bill.kind === "sale" || bill.kind === "purchase") &&
+            bill.status === "paid" ? (
             <Money value={0} />
           ) : (
             "—"

@@ -69,7 +69,8 @@ export function HomeDashboard({
         if (!totals || totals.reversals) return [];
         let before: BillCursor | undefined;
         let total = 0n;
-        let paid = 0n;
+        let paidAtSale = 0n;
+        let outstanding = 0n;
         // The report total is authoritative. Bound the optional entry breakdown.
         for (let page = 0; page < 20; page++) {
           const rows = await service.bills(
@@ -80,11 +81,19 @@ export function HomeDashboard({
           for (const row of rows.slice(0, 50)) {
             if (row.original_paid_paise == null) return [];
             total += BigInt(row.total_paise);
-            paid += BigInt(row.original_paid_paise);
+            paidAtSale += BigInt(row.original_paid_paise);
+            if (row.outstanding_paise == null && row.status !== "paid")
+              return [];
+            outstanding += BigInt(row.outstanding_paise ?? 0);
           }
           if (rows.length <= 50) {
             return total.toString() === totals.sales
-              ? [{ paid: paid.toString(), pending: (total - paid).toString() }]
+              ? [
+                  {
+                    paid: paidAtSale.toString(),
+                    pending: outstanding.toString(),
+                  },
+                ]
               : [];
           }
           before = rows[49];
@@ -129,14 +138,14 @@ export function HomeDashboard({
             <dd>{split ? <Money value={split.paid} /> : "—"}</dd>
           </div>
           <div>
-            <dt>{l("Pending at sale", "விற்பனையின்போது நிலுவை")}</dt>
+            <dt>{l("Currently outstanding", "தற்போதைய நிலுவை")}</dt>
             <dd>{split ? <Money value={split.pending} /> : "—"}</dd>
           </div>
         </dl>
         <p>
           {l(
-            "Amounts at sale entry; later collections tracked separately.",
-            "விற்பனை பதிவுத் தொகைகள்; பிந்தைய வசூல்கள் தனியாகக் கணக்கிடப்படுகின்றன.",
+            "Outstanding reflects payments allocated to these sales.",
+            "இந்த விற்பனைகளுக்கு ஒதுக்கப்பட்ட வசூல்கள் நிலுவையில் கணக்கிடப்படுகின்றன.",
           )}
         </p>
         {entry.status === "error" && (
