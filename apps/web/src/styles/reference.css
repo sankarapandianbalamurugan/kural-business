@@ -572,3 +572,29 @@ reference-workspace .bill-record {
   font-size: 1.35rem;
   font-weight: 800;
 }
+
+.workspace-empty {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+  text-align: center;
+}
+
+.workspace-empty :is(h2, p) {
+  margin: 0;
+}
+
+.workspace-save-toast {
+  position: fixed;
+  z-index: 20;
+  inset-inline: 1rem;
+  bottom: 5.5rem;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+  padding: .65rem 1rem;
+  border-radius: .75rem;
+  background: var(--soft-sage);
+  color: var(--ink);
+  box-shadow: 0 4px 16px #0002;
+}

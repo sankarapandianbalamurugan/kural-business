@@ -1,3 +1,4 @@
+import { RecordEmpty } from "../../components/EmptyState";
 import { IconSelect } from "../../components/IconSelect";
 import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
@@ -75,7 +76,7 @@ export function BillsPage({
   service: FinanceService;
   invoices?: boolean;
 }) {
-  const { label, transactionType, t } = useFinanceCopy();
+  const { label, transactionType, t, locale } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
   const business = activeBusiness?.id ?? "";
   const location = useLocation();
@@ -207,9 +208,40 @@ export function BillsPage({
                 ))}
               </ul>
             ) : (
-              <Card>
-                <p>{label("noBills")}</p>
-              </Card>
+              <RecordEmpty
+                kind={
+                  search.trim()
+                    ? "search"
+                    : kind || period !== "all"
+                      ? "filtered"
+                      : "bills"
+                }
+                action={
+                  search.trim() ? (
+                    <button
+                      className="button"
+                      onClick={() => updateView({ search: "" })}
+                    >
+                      {locale === "ta" ? "தேடலை அழி" : "Clear search"}
+                    </button>
+                  ) : kind || period !== "all" ? (
+                    <button
+                      className="button"
+                      onClick={() => navigate("/bills", { replace: true })}
+                    >
+                      {locale === "ta" ? "வடிப்பான்களை அழி" : "Clear filters"}
+                    </button>
+                  ) : activeBusiness?.role === "owner" ||
+                    activeBusiness?.role === "manager" ? (
+                    <Link
+                      className="button primary"
+                      to="/transactions/new/sale"
+                    >
+                      {label("sale")}
+                    </Link>
+                  ) : undefined
+                }
+              />
             ))}
           {records.status === "ready" &&
             (cursors.length > 0 || records.rows.length > 50) && (

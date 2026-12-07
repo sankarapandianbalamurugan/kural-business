@@ -4,8 +4,7 @@ import { LogoutDialog } from "../auth/routes";
 import { useVoiceCopy } from "../voice/copy";
 import { FinanceLinks } from "../finance/Reports";
 import { useFinanceCopy } from "../finance/copy";
-import { entryKinds } from "../finance/model";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -22,14 +21,19 @@ import { sections } from "./sections";
 
 export function WorkspaceShell({
   finance = false,
-  voice = false,
 }: {
   finance?: boolean;
   voice?: boolean;
 }) {
-  const { label: voiceLabel } = useVoiceCopy();
-  const { label, locale } = useFinanceCopy();
-  const { pathname, search } = useLocation();
+  const { locale } = useFinanceCopy();
+  const { pathname, search, state } = useLocation();
+  const saved = state?.transactionSaved as string | undefined;
+  const [dismissed, setDismissed] = useState<string>();
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setDismissed(saved), 4500);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const { t } = useLocale();
   const navigate = useNavigate();
   const secondary = !sections.some((section) => section.path === pathname);
@@ -97,9 +101,15 @@ export function WorkspaceShell({
           primary
           className="floating-action"
           aria-label={actionLabel}
-          aria-haspopup="dialog"
-          aria-expanded={actionsOpen}
-          onClick={() => setActionsOpen(true)}
+          aria-haspopup={finance ? undefined : "dialog"}
+          aria-expanded={finance ? undefined : actionsOpen}
+          onClick={() =>
+            finance
+              ? navigate(
+                  `/transactions/new/sale${party ? "?party=" + encodeURIComponent(party) : ""}`,
+                )
+              : setActionsOpen(true)
+          }
         >
           <Icon name="plus" />
           <span>{actionLabel}</span>
@@ -115,6 +125,12 @@ export function WorkspaceShell({
           ))}
         </nav>
       )}
+      {saved && saved !== dismissed && (
+        <p className="workspace-save-toast" role="status">
+          {locale === "ta" ? "பரிவர்த்தனை சேமிக்கப்பட்டது" : "Transaction saved"} ·{" "}
+          {saved}
+        </p>
+      )}
       {actionsOpen && (
         <Dialog
           title={t.moreActions}
@@ -122,40 +138,7 @@ export function WorkspaceShell({
           sheet
           onClose={() => setActionsOpen(false)}
         >
-          {financialActions && canPost ? (
-            <div
-              className={
-                pathname === "/"
-                  ? "finance-quick"
-                  : "finance-quick reference-quick"
-              }
-            >
-              {voice && (
-                <Link
-                  className="button primary quick-voice"
-                  to="/voice"
-                  onClick={() => setActionsOpen(false)}
-                >
-                  <Icon name="mic" />
-                  {voiceLabel("entry")}
-                </Link>
-              )}
-              {entryKinds
-                .filter((kind) => kind !== "reversal")
-                .map((kind) => (
-                  <Link
-                    className={kind === "sale" ? "button primary" : "button"}
-                    key={kind}
-                    to={`/transactions/new/${kind}${kind === "sale" && party ? "?party=" + encodeURIComponent(party) : ""}`}
-                    onClick={() => setActionsOpen(false)}
-                  >
-                    {label(kind)}
-                  </Link>
-                ))}
-            </div>
-          ) : (
-            <p>{t.billingPending}</p>
-          )}
+          <p>{t.billingPending}</p>
         </Dialog>
       )}
     </>
@@ -197,22 +180,29 @@ export function WorkspacePage({
   const { label: voiceLabel } = useVoiceCopy();
   const { label } = useFinanceCopy();
   const [logout, setLogout] = useState(false);
+  const { activeBusiness } = useBusiness();
+  const canPost =
+    activeBusiness?.role === "owner" || activeBusiness?.role === "manager";
   if (section.key === "more") {
     return (
       <section className="reference-more">
         <SectionHeader title={t.more} />
-        {settings && (
-          <Link className="reference-shop-card" to="/settings/shop">
+        {settings && activeBusiness && (
+          <div className="reference-shop-card">
             <span className="catalog-avatar" aria-hidden="true">
-              <Icon name="home" />
+              {activeBusiness.name.trim().slice(0, 2).toLocaleUpperCase()}
             </span>
             <span>
-              <strong>
-                {locale === "ta" ? "கடை அமைப்புகள்" : "Shop settings"}
-              </strong>
+              <strong>{activeBusiness.name}</strong>
             </span>
-            <Icon name="chevron" />
-          </Link>
+            <Link className="button" to="/settings/shop">
+              {activeBusiness.role === "owner"
+                ? label("edit")
+                : locale === "ta"
+                  ? "கடை அமைப்புகள்"
+                  : "Shop settings"}
+            </Link>
+          </div>
         )}
         {(settings || voice) && (
           <>
@@ -252,6 +242,28 @@ export function WorkspacePage({
                 {label("stockAlerts")}
               </MenuLink>
             </Card>
+            {canPost && (
+              <Card className="reference-menu">
+                <MenuLink
+                  to="/transactions/new/opening-customer"
+                  icon="incoming"
+                >
+                  {label("opening-customer")}
+                </MenuLink>
+                <MenuLink
+                  to="/transactions/new/opening-supplier"
+                  icon="outgoing"
+                >
+                  {label("opening-supplier")}
+                </MenuLink>
+                <MenuLink to="/transactions/new/opening_stock" icon="items">
+                  {label("opening_stock")}
+                </MenuLink>
+                <MenuLink to="/transactions/new/apply_advance" icon="wallet">
+                  {label("apply_advance")}
+                </MenuLink>
+              </Card>
+            )}
             <FinanceLinks />
           </>
         )}

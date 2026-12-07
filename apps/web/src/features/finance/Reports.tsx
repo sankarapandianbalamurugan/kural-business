@@ -1,3 +1,4 @@
+import { RecordEmpty } from "../../components/EmptyState";
 import { useLocale } from "../../i18n/locale";
 import { ExportBills } from "./ExportBills";
 import { SectionHeader } from "../../components/SectionHeader";
@@ -192,9 +193,7 @@ export function Inventory({
             />
           </Card>
         ) : (
-          <Card>
-            <p>{label("noHistory")}</p>
-          </Card>
+          <RecordEmpty kind="items" />
         ))}
       {selected && (
         <>
@@ -248,9 +247,7 @@ export function Inventory({
                 ))}
               </ul>
             ) : (
-              <Card>
-                <p>{label("noHistory")}</p>
-              </Card>
+              <RecordEmpty kind="movements" />
             ))}
           {history.status === "ready" && (
             <HistoryControls paging={paging} rows={history.rows} />
@@ -373,9 +370,7 @@ export function PartyLedger({
             )}
           </Card>
         ) : (
-          <Card>
-            <p>{label("noHistory")}</p>
-          </Card>
+          <RecordEmpty kind="history" />
         ))}
       {selected && (
         <>
@@ -419,9 +414,7 @@ export function PartyLedger({
                 ))}
               </ul>
             ) : (
-              <Card>
-                <p>{label("noHistory")}</p>
-              </Card>
+              <RecordEmpty kind="history" />
             ))}
           {history.status === "ready" && (
             <HistoryControls paging={paging} rows={history.rows} />

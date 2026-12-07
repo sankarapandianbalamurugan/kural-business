@@ -1,3 +1,4 @@
+import { RecordEmpty } from "../../components/EmptyState";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
@@ -206,9 +207,16 @@ export function HomeDashboard({
               <ActivityCard key={row.id} row={row} invoices={invoices} />
             ))
           ) : (
-            <Card>
-              <p>{label("noBills")}</p>
-            </Card>
+            <RecordEmpty
+              kind="bills"
+              action={
+                writable ? (
+                  <Link className="button primary" to="/transactions/new/sale">
+                    {label("sale")}
+                  </Link>
+                ) : undefined
+              }
+            />
           ))}
       </section>
     </section>

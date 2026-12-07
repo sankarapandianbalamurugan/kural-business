@@ -1,3 +1,4 @@
+import { RecordEmpty } from "../../components/EmptyState";
 import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -388,9 +389,7 @@ export function DetailedReports({
                 ))}
               </ul>
             ) : (
-              <Card>
-                <p>{label("noHistory")}</p>
-              </Card>
+              <RecordEmpty kind="filtered" />
             ))}
           {records.status === "ready" &&
             (page > 0 || records.rows.length > 50) && (

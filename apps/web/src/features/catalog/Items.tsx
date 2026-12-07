@@ -1,3 +1,5 @@
+import { markFormSaved } from "../../app/FormNavigationGuard";
+import { RecordEmpty } from "../../components/EmptyState";
 import { parseQuantity } from "../../domain/amounts";
 import { Icon } from "../../components/Icon";
 import { SectionHeader } from "../../components/SectionHeader";
@@ -172,7 +174,8 @@ export function ItemsPage({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!writable || (form === "edit" && !item)) return;
-    const fields = new FormData(event.currentTarget);
+    const itemForm = event.currentTarget;
+    const fields = new FormData(itemForm);
     const input = readItem(fields);
     const opening =
       form === "new" && finance
@@ -193,6 +196,7 @@ export function ItemsPage({
         else await service.createItems(businessId, [input]);
       },
       () => {
+        markFormSaved(itemForm);
         reset();
         if (created) {
           navigate(`/transactions/new/opening_stock?item=${created}`, {
@@ -677,28 +681,45 @@ export function ItemsPage({
               })}
             </ul>
           ) : (
-            <Card>
-              <p>{label(query.trim() ? "noResults" : "empty")}</p>
-              {!finance && (
-                <p className="catalog-subtle">{label("stockPending")}</p>
-              )}
-            </Card>
+            <RecordEmpty
+              kind={query.trim() ? "search" : "items"}
+              action={
+                query.trim() ? (
+                  <Button onClick={() => setQuery("")}>
+                    {locale === "ta" ? "தேடலை அழி" : "Clear search"}
+                  </Button>
+                ) : writable ? (
+                  <Button
+                    primary
+                    onClick={() => {
+                      reset();
+                      setSelected(null);
+                      setForm("new");
+                    }}
+                  >
+                    {label("addItem")}
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         </>
       )}
       <div className="reference-catalog-action">
-        {writable && records.status === "ready" && (
-          <Button
-            primary
-            onClick={() => {
-              reset();
-              setSelected(null);
-              setForm("new");
-            }}
-          >
-            + {label("addItem")}
-          </Button>
-        )}
+        {writable &&
+          records.status === "ready" &&
+          (visible.length > 0 || query.trim()) && (
+            <Button
+              primary
+              onClick={() => {
+                reset();
+                setSelected(null);
+                setForm("new");
+              }}
+            >
+              + {label("addItem")}
+            </Button>
+          )}
       </div>
     </section>
   );

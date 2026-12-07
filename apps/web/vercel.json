@@ -12,7 +12,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "feature/v0.15-financial-engine": false
+      "feature/v0.15-financial-engine": false,
+      "feature/v0.22-functional-refinement": false
     }
   }
 }

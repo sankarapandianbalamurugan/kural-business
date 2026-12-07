@@ -220,7 +220,8 @@ function Editor({
   initialKind,
   initialDraft,
   spokenTotal,
-  stockImport,
+  returnTo,
+  voiceEnabled,
   business,
   original,
   service,
@@ -231,7 +232,8 @@ function Editor({
   initialKind: EntryKind;
   initialDraft?: ReturnType<typeof newDraft>;
   spokenTotal?: string | null;
-  stockImport?: boolean;
+  returnTo: string;
+  voiceEnabled?: boolean;
   business: string;
   original: string;
   service: FinanceService;
@@ -269,6 +271,14 @@ function Editor({
   );
   const initial = useRecords(loadSubmission);
   const recovery = submission ?? initial.rows[0];
+  const [completed, setCompleted] = useState<string>();
+  useEffect(() => {
+    if (completed)
+      navigate(returnTo, {
+        replace: true,
+        state: { transactionSaved: completed },
+      });
+  }, [completed, navigate, returnTo]);
   const [pending, setPending] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const l = (en: string, ta: string) => (locale === "ta" ? ta : en);
@@ -424,6 +434,14 @@ function Editor({
       busy.current = false;
     }
   }
+  async function acceptResult(outcome: Submission) {
+    setSubmission(outcome);
+    if (outcome.state !== "posted" || correction) return;
+    await service.acknowledge(business, outcome.request);
+    setAttempt(null);
+    setReview(null);
+    setCompleted(outcome.result.reference);
+  }
   function send() {
     void resolve(async () => {
       const envelope =
@@ -462,19 +480,21 @@ function Editor({
         envelope,
         recovery.generation,
       );
-      setSubmission(staged);
+      if (staged.state === "posted" && staged.request !== envelope.request)
+        setSubmission(staged);
+      else await acceptResult(staged);
       if (staged.state === "none") {
         setAttempt(null);
         setReview(null);
         setNotice("staleFailed");
       }
       if (staged.state === "pending" && staged.request === envelope.request)
-        setSubmission(await service.submit(business, staged.request));
+        await acceptResult(await service.submit(business, staged.request));
     });
   }
   function resume(request: string) {
     void resolve(async () =>
-      setSubmission(await service.submit(business, request)),
+      acceptResult(await service.submit(business, request)),
     );
   }
   function acknowledge(
@@ -486,6 +506,10 @@ function Editor({
       setSubmission(await service.submission(business));
       setReview(null);
       if (outcome.state === "posted") {
+        if (!correction) {
+          setCompleted(outcome.result.reference);
+          return;
+        }
         setKind(initialKind);
         setDraft(initialDraft ?? { ...newDraft(), original });
         options.reload();
@@ -560,19 +584,6 @@ function Editor({
             </Button>
           </div>
           {uncertain && <p role="alert">{label("unknown")}</p>}
-          {stockImport && (
-            <Button
-              disabled={pending}
-              onClick={() =>
-                void resolve(async () => {
-                  await service.acknowledge(business, recovery.request);
-                  navigate("/items/opening-stock-import");
-                })
-              }
-            >
-              {t.items} · {label("opening_stock")}
-            </Button>
-          )}
         </Card>
       </section>
     );
@@ -773,6 +784,11 @@ function Editor({
       <RecordsState status={options.status} retry={options.reload} />
       {options.status === "ready" && rows && (
         <Card className="transaction-form">
+          {kind === "sale" && voiceEnabled && (
+            <Link className="button" to="/voice">
+              {voiceLabel("entry")}
+            </Link>
+          )}
           <form onSubmit={submit}>
             <fieldset disabled={pending}>
               <EntryFields
@@ -854,10 +870,12 @@ export function TransactionPage({
   service,
   catalog,
   settings,
+  voiceEnabled,
 }: {
   service: FinanceService;
   catalog: CatalogService;
   settings?: SettingsService;
+  voiceEnabled?: boolean;
 }) {
   const { label } = useFinanceCopy();
   const { activeBusiness } = useBusiness();
@@ -1041,7 +1059,16 @@ export function TransactionPage({
           ? voice.draft.amount
           : null
       }
-      stockImport={Boolean(stockImport)}
+      voiceEnabled={voiceEnabled}
+      returnTo={
+        stockImport
+          ? "/items/opening-stock-import"
+          : openingItem
+            ? `/items?item=${encodeURIComponent(openingItem)}`
+            : preselected
+              ? `/parties?party=${encodeURIComponent(preselected)}`
+              : "/bills"
+      }
       initialDraft={
         voice && voiceTarget(voice.draft) === location.pathname
           ? financeVoiceDraft(voice)

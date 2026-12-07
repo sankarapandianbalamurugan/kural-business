@@ -292,6 +292,7 @@ export function App({
                   path="/transactions/new/:kind"
                   element={
                     <TransactionPage
+                      voiceEnabled={Boolean(services.voice)}
                       settings={services.settings}
                       service={services.finance}
                       catalog={services.catalog}

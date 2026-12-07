@@ -1,3 +1,4 @@
+import { RecordEmpty } from "../../components/EmptyState";
 import { SectionHeader } from "../../components/SectionHeader";
 import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
@@ -513,25 +514,51 @@ export function PartiesPage({
               </ul>
             </Card>
           ) : (
-            <Card>
-              <p>{label(queries[kind].trim() ? "noResults" : "empty")}</p>
-            </Card>
+            <RecordEmpty
+              kind={
+                queries[kind].trim()
+                  ? "search"
+                  : recycle
+                    ? "recycle"
+                    : kind === "customer"
+                      ? "customers"
+                      : "suppliers"
+              }
+              action={
+                queries[kind].trim() ? (
+                  <Button
+                    onClick={() =>
+                      setQueries((old) => ({ ...old, [kind]: "" }))
+                    }
+                  >
+                    {locale === "ta" ? "தேடலை அழி" : "Clear search"}
+                  </Button>
+                ) : !recycle && writable ? (
+                  <Button primary onClick={() => setForm("new")}>
+                    {add}
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         </>
       )}
       <div className="reference-catalog-action">
-        {!recycle && writable && records.status === "ready" && (
-          <Button
-            primary
-            onClick={() => {
-              reset();
-              setSelected(null);
-              setForm("new");
-            }}
-          >
-            + {add}
-          </Button>
-        )}
+        {!recycle &&
+          writable &&
+          records.status === "ready" &&
+          (visible.length > 0 || queries[kind].trim()) && (
+            <Button
+              primary
+              onClick={() => {
+                reset();
+                setSelected(null);
+                setForm("new");
+              }}
+            >
+              + {add}
+            </Button>
+          )}
       </div>
     </section>
   );
