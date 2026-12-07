@@ -477,6 +477,7 @@ function catalogFixture() {
     updateParty: vi.fn<Catalog["updateParty"]>(async () => {}),
     archiveParty: vi.fn<Catalog["archiveParty"]>(async () => {}),
     deleteParty: vi.fn<Catalog["deleteParty"]>(async () => {}),
+    createItem: vi.fn<Catalog["createItem"]>(async () => "new-item"),
     createItems: vi.fn<Catalog["createItems"]>(async () => {}),
     updateItem: vi.fn<Catalog["updateItem"]>(async () => {}),
   } satisfies Catalog;

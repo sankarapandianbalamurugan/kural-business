@@ -1,10 +1,16 @@
+import { parseQuantity } from "../../domain/amounts";
 import { Icon } from "../../components/Icon";
 import { SectionHeader } from "../../components/SectionHeader";
 import type { SettingsService } from "../settings/service";
 import { useSession } from "../auth/session";
 import { voiceHandoff, voiceTarget } from "../voice/handoff";
 import type { FinanceService } from "../finance/service";
-import { useLocation, Link, useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  Link,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useFinanceCopy } from "../finance/copy";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Field } from "../../components/ui";
@@ -100,6 +106,7 @@ export function ItemsPage({
   const { activeBusiness } = useBusiness();
   const businessId = activeBusiness?.id ?? "";
   const location = useLocation();
+  const navigate = useNavigate();
   const auth = useSession().state;
   const voice = voiceHandoff(
     location.state,
@@ -137,6 +144,7 @@ export function ItemsPage({
   const [form, setForm] = useState<"new" | "edit" | "import" | null>(
     draft ? "new" : null,
   );
+  const [openingInvalid, setOpeningInvalid] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [importRows, setImportRows] = useState<ItemInput[]>([]);
   const [importIssues, setImportIssues] = useState<
@@ -157,21 +165,46 @@ export function ItemsPage({
     setImportRows([]);
     setImportIssues([]);
     setInvalid(false);
+    setOpeningInvalid(false);
     records.clearError();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!writable || (form === "edit" && !item)) return;
-    const input = readItem(new FormData(event.currentTarget));
+    const fields = new FormData(event.currentTarget);
+    const input = readItem(fields);
+    const opening =
+      form === "new" && finance
+        ? String(fields.get("openingQuantity") ?? "").trim()
+        : "";
+    const quantity = opening ? parseQuantity(opening) : 0n;
+    const invalidOpening = quantity === null || quantity > 1_000_000_000n;
     setInvalid(input === null);
-    if (!input) return;
+    setOpeningInvalid(invalidOpening);
+    if (!input || invalidOpening) return;
+    let created = "";
     void records.save(
-      () =>
-        form === "edit" && item
-          ? service.updateItem(businessId, item.id, input)
-          : service.createItems(businessId, [input]),
-      reset,
+      async () => {
+        if (form === "edit" && item)
+          await service.updateItem(businessId, item.id, input);
+        else if (quantity > 0n)
+          created = await service.createItem(businessId, input);
+        else await service.createItems(businessId, [input]);
+      },
+      () => {
+        reset();
+        if (created) {
+          navigate(`/transactions/new/opening_stock?item=${created}`, {
+            state: {
+              openingQuantity: opening,
+              openingCost: String(input.purchase_paise / 100),
+              businessId,
+              userId: auth.status === "authenticated" ? auth.userId : "",
+            },
+          });
+        }
+      },
     );
   }
 
@@ -180,6 +213,7 @@ export function ItemsPage({
     setImportRows([]);
     setImportIssues([]);
     setInvalid(false);
+    setOpeningInvalid(false);
     records.clearError();
     if (!file) return;
     try {
@@ -263,6 +297,30 @@ export function ItemsPage({
                       : String(item.low_stock_thousandths / 1000)
                   }
                 />
+              )}
+              {form === "new" && finance && (
+                <>
+                  <Field
+                    name="openingQuantity"
+                    inputMode="decimal"
+                    maxLength={14}
+                    label={
+                      locale === "ta"
+                        ? "தொடக்க இருப்பு (விருப்பம்)"
+                        : "Opening stock (optional)"
+                    }
+                  />
+                  <p className="catalog-subtle">
+                    {locale === "ta"
+                      ? "பொருளைச் சேமித்த பிறகு தொடக்க இருப்பைச் சரிபார்த்து உறுதிப்படுத்தவும்."
+                      : "After saving the item, review and confirm its opening stock."}
+                  </p>
+                  {openingInvalid && (
+                    <p role="alert" className="access-error">
+                      {financeLabel("invalid")}
+                    </p>
+                  )}
+                </>
               )}
               <datalist id="catalog-units">
                 {[
@@ -463,6 +521,13 @@ export function ItemsPage({
                   {(stock.rows.find((row) => row.item_id === item.id)
                     ?.quantity_thousandths ?? 0) / 1000}{" "}
                   {item.unit}
+                </p>
+              )}
+              {writable && !item.has_stock_movements && (
+                <p>
+                  <Link to={`/transactions/new/opening_stock?item=${item.id}`}>
+                    {financeLabel("opening_stock")}
+                  </Link>
                 </p>
               )}
               <Link to={`/finance/inventory?item=${item.id}`}>

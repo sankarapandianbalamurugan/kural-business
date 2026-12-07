@@ -69,6 +69,36 @@ function quoteError(error: unknown) {
     : "quoteError";
 }
 
+function stockShortfall(error: unknown) {
+  if (
+    quoteError(error) !== "insufficient" ||
+    !error ||
+    typeof error !== "object" ||
+    !("details" in error) ||
+    typeof error.details !== "string"
+  )
+    return null;
+  try {
+    const value = JSON.parse(error.details);
+    if (
+      typeof value.item_id === "string" &&
+      typeof value.on_date_thousandths === "string" &&
+      typeof value.safe_thousandths === "string" &&
+      /^\d{1,16}$/.test(value.on_date_thousandths) &&
+      /^\d{1,16}$/.test(value.safe_thousandths)
+    ) {
+      return {
+        item: value.item_id as string,
+        onDate: Number(value.on_date_thousandths),
+        safe: Number(value.safe_thousandths),
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function ReviewCard({
   quote,
   options,
@@ -264,6 +294,8 @@ function Editor({
     | "unknown"
     | null
   >(null);
+  const [shortfall, setShortfall] =
+    useState<ReturnType<typeof stockShortfall>>(null);
   const busy = useRef(false);
 
   const load = useCallback(
@@ -330,6 +362,13 @@ function Editor({
       [business, draft, kind, pending, recovery?.state, review, rows, service],
     ),
   );
+  const shortageItem = rows?.items.find((item) => item.id === shortfall?.item);
+  const shortageMessage =
+    shortfall && shortageItem
+      ? locale === "ta"
+        ? `${shortageItem.name}: தேர்ந்தெடுத்த தேதியில் ${shortfall.onDate / 1000} ${shortageItem.unit} இருந்தது. பின்னர் பதிவான நகர்வுகளைக் கணக்கில் கொண்டால் ${shortfall.safe / 1000} ${shortageItem.unit} வரை விற்கலாம். அளவைக் குறைக்கவும் அல்லது தேதியைச் சரிபார்க்கவும்.`
+        : `${shortageItem.name}: ${shortfall.onDate / 1000} ${shortageItem.unit} were available on the selected date. After later recorded movements, you can sell up to ${shortfall.safe / 1000} ${shortageItem.unit}. Reduce the quantity or check the date.`
+      : null;
   const estimateQuote = estimate.rows[0];
   async function getReview(payload: WirePayload) {
     if (busy.current) return;
@@ -337,10 +376,12 @@ function Editor({
     setPending(true);
     setReview(null);
     setNotice(null);
+    setShortfall(null);
     try {
       setReview({ payload, quote: await service.preview(business, payload) });
     } catch (error) {
       setNotice(quoteError(error));
+      setShortfall(stockShortfall(error));
     } finally {
       busy.current = false;
       setPending(false);
@@ -610,7 +651,13 @@ function Editor({
           </p>
         )}
         <Card className="transaction-review">
-          {notice && <p role="alert">{label(notice)}</p>}
+          {notice && (
+            <p role="alert">
+              {notice === "insufficient" && shortageMessage
+                ? shortageMessage
+                : label(notice)}
+            </p>
+          )}
           <ReviewCard
             quote={review.quote}
             options={rows}
@@ -758,7 +805,9 @@ function Editor({
               )}
               {notice && (
                 <p role="alert" className="access-error">
-                  {label(notice)}
+                  {notice === "insufficient" && shortageMessage
+                    ? shortageMessage
+                    : label(notice)}
                 </p>
               )}
               <div className="transaction-submit">
@@ -826,6 +875,23 @@ export function TransactionPage({
       : undefined;
 
   const [params] = useSearchParams();
+  const openingItem = kind === "opening_stock" ? params.get("item") : null;
+  const openingState = location.state;
+  const scopedOpening =
+    openingState?.businessId === activeBusiness?.id &&
+    state.status === "authenticated" &&
+    openingState?.userId === state.userId;
+  const openingQuantity =
+    scopedOpening && typeof openingState?.openingQuantity === "string"
+      ? openingState.openingQuantity
+      : "1";
+  const openingDraft = openingItem ? newDraft() : undefined;
+  if (openingDraft) {
+    openingDraft.lines[0].item = openingItem ?? "";
+    openingDraft.lines[0].quantity = openingQuantity;
+    if (scopedOpening && typeof openingState.openingCost === "string")
+      openingDraft.lines[0].price = openingState.openingCost;
+  }
   const original = params.get("original") ?? "";
   const duplicate = params.get("duplicate");
   const duplicateShop = activeBusiness?.id ?? "";
@@ -981,6 +1047,7 @@ export function TransactionPage({
           ? financeVoiceDraft(voice)
           : (replacementDraft ??
             stockImport ??
+            openingDraft ??
             copy.rows[0] ??
             (preselected ? { ...newDraft(), party: preselected } : undefined))
       }

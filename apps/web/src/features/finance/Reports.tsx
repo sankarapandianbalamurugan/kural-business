@@ -1,3 +1,4 @@
+import { useLocale } from "../../i18n/locale";
 import { ExportBills } from "./ExportBills";
 import { SectionHeader } from "../../components/SectionHeader";
 import { useCallback, useState } from "react";
@@ -125,6 +126,7 @@ export function Inventory({
   catalog: CatalogService;
 }) {
   const { transactionType, label } = useFinanceCopy();
+  const { locale } = useLocale();
   const business = useBusiness().activeBusiness?.id ?? "";
   const [params, setParams] = useSearchParams();
   const item = params.get("item") ?? "";
@@ -208,14 +210,35 @@ export function Inventory({
                         KB-{row.posting_number} · {transactionType(row.kind)}
                       </Link>
                       <p>{row.business_date}</p>
+                      {row.created_at && (
+                        <p>
+                          {label("postedAt")}:{" "}
+                          {new Intl.DateTimeFormat(
+                            locale === "ta" ? "ta-IN" : "en-IN",
+                            {
+                              timeZone: "Asia/Kolkata",
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            },
+                          ).format(new Date(row.created_at))}
+                        </p>
+                      )}
                       <Summary
                         rows={[
                           [
-                            label("movement"),
-                            `${row.delta_thousandths / 1000} ${selected.unit}`,
+                            label("previousStock"),
+                            `${(row.balance_thousandths - row.delta_thousandths) / 1000} ${selected.unit}`,
                           ],
                           [
-                            label("availableStock"),
+                            label(
+                              row.delta_thousandths > 0
+                                ? "stockIn"
+                                : "stockOut",
+                            ),
+                            `${row.delta_thousandths > 0 ? "+" : ""}${row.delta_thousandths / 1000} ${selected.unit}`,
+                          ],
+                          [
+                            label("updatedStock"),
                             `${row.balance_thousandths / 1000} ${selected.unit}`,
                           ],
                         ]}

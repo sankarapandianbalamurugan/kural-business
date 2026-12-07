@@ -132,6 +132,7 @@ export type StockEntry = Pick<
 > & {
   delta_thousandths: number;
   balance_thousandths: number;
+  created_at?: string;
 };
 export type LedgerEntry = Pick<
   Activity,

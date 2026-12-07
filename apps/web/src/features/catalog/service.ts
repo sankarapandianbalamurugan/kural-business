@@ -26,6 +26,7 @@ export interface CatalogService {
     archived: boolean,
   ): Promise<void>;
   deleteParty(businessId: string, id: string): Promise<void>;
+  createItem(businessId: string, item: ItemInput): Promise<string>;
   createItems(businessId: string, items: ItemInput[]): Promise<void>;
   updateItem(businessId: string, id: string, item: ItemInput): Promise<void>;
 }
@@ -118,6 +119,15 @@ export function createCatalogService(client: SupabaseClient): CatalogService {
         .select("id")
         .single();
       if (error) throw error;
+    },
+    async createItem(businessId, item) {
+      const { data, error } = await client
+        .from("items")
+        .insert({ ...item, business_id: businessId })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data.id as string;
     },
     async createItems(businessId, items) {
       const { error } = await client

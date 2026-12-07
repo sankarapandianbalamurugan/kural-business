@@ -86,8 +86,7 @@ function LineFields({
       />
       {item && (
         <p className="catalog-subtle">
-          {label("availableStock")} ({label("today")}): {quantity / 1000}{" "}
-          {item.unit}
+          {label("currentAvailableStock")}: {quantity / 1000} {item.unit}
         </p>
       )}
       <div className="finance-grid">
