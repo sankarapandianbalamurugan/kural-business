@@ -274,10 +274,11 @@ function Editor({
   const [completed, setCompleted] = useState<{
     id: string;
     reference: string;
+    destination?: string;
   }>();
   useEffect(() => {
     if (completed)
-      navigate(returnTo, {
+      navigate(completed.destination ?? returnTo, {
         replace: true,
         state: {
           transactionSaved: completed.reference,
@@ -440,13 +441,23 @@ function Editor({
       busy.current = false;
     }
   }
-  async function acceptResult(outcome: Submission) {
+  async function acceptResult(outcome: Submission, payload?: WirePayload) {
     setSubmission(outcome);
     if (outcome.state !== "posted" || correction) return;
     await service.acknowledge(business, outcome.request);
     setAttempt(null);
     setReview(null);
-    setCompleted(outcome.result);
+    const lines = payload?.lines;
+    const item = Array.isArray(lines) ? lines[0]?.item_id : undefined;
+    setCompleted({
+      ...outcome.result,
+      destination:
+        outcome.result.kind === "opening_stock" &&
+        item &&
+        returnTo !== "/items/opening-stock-import"
+          ? `/items?item=${encodeURIComponent(item)}`
+          : undefined,
+    });
   }
   function send() {
     void resolve(async () => {
@@ -488,14 +499,17 @@ function Editor({
       );
       if (staged.state === "posted" && staged.request !== envelope.request)
         setSubmission(staged);
-      else await acceptResult(staged);
+      else await acceptResult(staged, envelope.payload);
       if (staged.state === "none") {
         setAttempt(null);
         setReview(null);
         setNotice("staleFailed");
       }
       if (staged.state === "pending" && staged.request === envelope.request)
-        await acceptResult(await service.submit(business, staged.request));
+        await acceptResult(
+          await service.submit(business, staged.request),
+          envelope.payload,
+        );
     });
   }
   function resume(request: string) {

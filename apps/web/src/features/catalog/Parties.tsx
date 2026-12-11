@@ -383,7 +383,7 @@ export function PartiesPage({
             <h2>{financeLabel("recent")}</h2>
             <RecordsState status={history.status} retry={history.reload} />
             {history.status === "ready" && !history.rows.length && (
-              <p>{financeLabel("noBills")}</p>
+              <RecordEmpty kind="history" />
             )}
             {history.rows.slice(0, 50).map((row) => (
               <ActivityCard key={row.id} row={row} invoices={invoices} />

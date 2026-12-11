@@ -18,6 +18,7 @@ async function call(path, body, token) {
     headers: {
       apikey: key,
       "Content-Type": "application/json",
+      Prefer: "return=representation",
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -32,7 +33,7 @@ async function call(path, body, token) {
   const user = await call("/auth/v1/signup", { email, password });
   const token = user.access_token;
   assert.ok(token);
-  await call(
+  const shop = await call(
     "/rest/v1/rpc/create_business",
     {
       p_request_id: randomUUID(),
@@ -58,14 +59,9 @@ async function call(path, body, token) {
       viewport: { width: 390, height: 844 },
       serviceWorkers: "block",
     });
-    await page.route(api + "/**", async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        headers: { ...response.headers(), "access-control-allow-origin": ui },
-      });
+    page.on("dialog", (d) => {
+      if (d.type() === "beforeunload") void d.accept();
     });
-    page.on("dialog", (d) => d.dismiss());
     const button = (name) => page.getByRole("button", { name, exact: true });
     const heading = (name) => page.getByRole("heading", { name, exact: true });
     await page.goto(ui + "/language");
@@ -84,14 +80,63 @@ async function call(path, body, token) {
         path: dir + "/01-empty-items.png",
         fullPage: true,
       });
-    await button("Add New Item").click();
-    await page.getByLabel("Item name", { exact: true }).fill("Cement QA");
-    await page.getByLabel("Unit", { exact: true }).fill("Bag");
-    await page.getByLabel("Sale price", { exact: true }).fill("45");
-    await page.getByLabel("Purchase price", { exact: true }).fill("35");
-    await page.getByLabel("Opening stock (optional)").fill("150");
-    await button("Save").click();
+    async function addItem(name, opening = "") {
+      await button("Add New Item").or(button("+ Add New Item")).first().click();
+      await page.getByLabel("Item name", { exact: true }).fill(name);
+      await page.getByLabel("Unit", { exact: true }).fill("Bag");
+      await page.getByLabel("Sale price", { exact: true }).fill("45");
+      await page.getByLabel("Purchase price", { exact: true }).fill("35");
+      await page.getByLabel("Opening stock (optional)").fill(opening);
+      await button("Save").click();
+    }
+    await addItem("Catalogue only");
+    await page.waitForURL(ui + "/items");
+    await page.getByRole("status").filter({ hasText: "Item saved" }).waitFor();
+    await addItem("Abandoned opening", "35");
     await page.waitForURL("**/transactions/new/opening_stock?item=*");
+    const abandoned = new URL(page.url()).searchParams.get("item");
+    await button("Review transaction").click();
+    await button("Confirm & Save").waitFor();
+    await page.goto(ui + "/items");
+    assert.deepEqual(
+      await call(
+        "/rest/v1/financial_stock_movements?item_id=eq." + abandoned,
+        undefined,
+        token,
+      ),
+      [],
+    );
+
+    const secondary = [
+      ["/recycle-bin", "Recycle Bin is empty", "மீட்புப் பெட்டி காலியாக உள்ளது"],
+      [
+        "/finance/inventory?item=" + abandoned,
+        "No stock movements yet",
+        "சரக்கு நகர்வுகள் இல்லை",
+      ],
+      ["/finance/ledger", "No transactions yet", "பரிவர்த்தனைகள் இல்லை"],
+      [
+        "/finance/ledger?side=supplier",
+        "No transactions yet",
+        "பரிவர்த்தனைகள் இல்லை",
+      ],
+      [
+        "/finance/report-details?report=expense",
+        "No matching records",
+        "பொருந்தும் பதிவுகள் இல்லை",
+      ],
+    ];
+    async function emptyStates(locale) {
+      for (const [path, en, ta] of secondary) {
+        await page.goto(ui + path);
+        await heading(locale === "en" ? en : ta).waitFor();
+      }
+    }
+    await emptyStates("en");
+    await page.goto(ui + "/items");
+    await addItem("Cement QA", "150");
+    await page.waitForURL("**/transactions/new/opening_stock?item=*");
+    const cement = new URL(page.url()).searchParams.get("item");
     assert.equal(
       await page.getByLabel("Quantity", { exact: true }).inputValue(),
       "150",
@@ -108,12 +153,45 @@ async function call(path, body, token) {
         path: dir + "/03-opening-review.png",
         fullPage: true,
       });
-    await button("Confirm & Save").click();
+    const submit = "**/rest/v1/rpc/submit_staged_financial_transaction";
+    let interrupted = 0;
+    await page.route(submit, async (route) => {
+      interrupted++;
+      await route.abort();
+    });
+    await button("Confirm & Save").evaluate((element) => {
+      element.click();
+      element.click();
+    });
+    await heading("Pending submission").waitFor();
+    assert.equal(interrupted, 1);
+    assert.deepEqual(
+      await call(
+        "/rest/v1/financial_stock_movements?item_id=eq." + cement,
+        undefined,
+        token,
+      ),
+      [],
+    );
+    await page.unroute(submit);
+    await page.reload();
+    await heading("Pending submission").waitFor();
+    await button("Retry same submission").click();
     await page.waitForURL("**/items?item=*");
     await page
       .getByRole("status")
       .filter({ hasText: "Transaction saved" })
       .waitFor();
+    assert.equal(
+      (
+        await call(
+          "/rest/v1/financial_stock_movements?item_id=eq." + cement,
+          undefined,
+          token,
+        )
+      ).length,
+      1,
+    );
     await page.reload();
     await page
       .getByText(/150 Bag/)
@@ -131,6 +209,7 @@ async function call(path, body, token) {
         await page.goto(ui + "/settings/shop");
         await page.getByLabel("Language", { exact: true }).selectOption("ta");
         await page.locator('html[lang="ta"]').waitFor({ state: "attached" });
+        await emptyStates("ta");
       }
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 880 });
@@ -160,8 +239,106 @@ async function call(path, body, token) {
           });
       }
     }
+    await page.goto(ui + "/settings/shop");
+    await page.getByLabel("மொழி", { exact: true }).selectOption("en");
+    await page.locator('html[lang="en"]').waitFor({ state: "attached" });
+    const [customer] = await call(
+      "/rest/v1/parties",
+      { business_id: shop, kind: "customer", name: "Balance Customer" },
+      token,
+    );
+    const [supplier] = await call(
+      "/rest/v1/parties",
+      { business_id: shop, kind: "supplier", name: "Balance Supplier" },
+      token,
+    );
+    async function emptyPartyHistory(text) {
+      for (const party of [customer, supplier]) {
+        await page.goto(ui + "/parties?party=" + party.id);
+        await heading(text).waitFor();
+      }
+    }
+    await emptyPartyHistory("No transactions yet");
+    await page.goto(ui + "/settings/shop");
+    await page.getByLabel("Language", { exact: true }).selectOption("ta");
+    await page.locator('html[lang="ta"]').waitFor({ state: "attached" });
+    await emptyPartyHistory("பரிவர்த்தனைகள் இல்லை");
+    await page.goto(ui + "/settings/shop");
+    await page.getByLabel("மொழி", { exact: true }).selectOption("en");
+    await page.locator('html[lang="en"]').waitFor({ state: "attached" });
+    const rpc = (name, body) =>
+      call("/rest/v1/rpc/" + name, { p_business: shop, ...body }, token);
+    const business_date = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Kolkata",
+    }).format(new Date());
+    async function post(fields) {
+      const p_payload = { business_date, payment_method: "cash", ...fields };
+      const p_request = randomUUID();
+      const preview = await rpc("preview_financial_transaction", { p_payload });
+      const slot = await rpc("financial_submission_status", {});
+      const staged = await rpc("stage_financial_submission", {
+        p_payload,
+        p_request,
+        p_confirmation: preview.confirmation,
+        p_generation: slot.generation,
+      });
+      assert.equal(staged.request, p_request);
+      const result = await rpc("submit_staged_financial_transaction", {
+        p_request,
+      });
+      assert.equal(result.state, "posted");
+      await rpc("acknowledge_financial_submission", { p_request });
+      return result.result.id;
+    }
+    const sale = await post({
+      kind: "sale",
+      party_id: customer.id,
+      amount_paise: 1000000,
+      paid_paise: 400000,
+    });
+    const purchase = await post({
+      kind: "purchase",
+      party_id: supplier.id,
+      paid_paise: 400000,
+      lines: [
+        { item_id: cement, quantity_thousandths: 1000, unit_paise: 1200000 },
+      ],
+    });
+    await post({
+      kind: "collection",
+      party_id: customer.id,
+      amount_paise: 300000,
+      allocations: [{ bill_id: sale, amount_paise: 300000 }],
+    });
+    await post({
+      kind: "payment",
+      party_id: supplier.id,
+      amount_paise: 200000,
+      allocations: [{ bill_id: purchase, amount_paise: 200000 }],
+    });
+    for (const [path, values] of [
+      ["/", ["3,000.00", "6,000.00"]],
+      ["/bills", ["3,000.00", "6,000.00"]],
+      ["/bills/" + sale, ["3,000.00"]],
+      ["/bills/" + purchase, ["6,000.00"]],
+      ["/parties?party=" + customer.id, ["3,000.00"]],
+      ["/parties?party=" + supplier.id, ["6,000.00"]],
+      ["/finance/ledger?party=" + customer.id, ["3,000.00"]],
+      ["/finance/ledger?side=supplier&party=" + supplier.id, ["6,000.00"]],
+      ["/finance/summary", ["3,000.00", "6,000.00"]],
+      ["/finance/report-details?report=receivable", ["3,000.00"]],
+      ["/finance/report-details?report=payable", ["6,000.00"]],
+    ]) {
+      await page.goto(ui + path);
+      for (const value of values) {
+        await page
+          .getByText("₹" + value, { exact: true })
+          .first()
+          .waitFor();
+      }
+    }
     console.log(
-      "PASS browser: sign-in, direct sale, opening stock review and post, refresh and bilingual responsive matrix",
+      "PASS browser: sign-in, direct sale, opening stock review and post, refresh, bilingual empty and responsive screens, and balance display reconciliation",
     );
   } finally {
     await browser.close();

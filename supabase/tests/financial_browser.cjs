@@ -193,7 +193,27 @@ const rpc = (name, body, expected = 200) =>
     stage = "real login";
     await signIn();
     stage = "shop settings and account";
-    await page.goto(ui + "/settings/shop");
+    await page.goto(ui + "/more");
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await page.waitForURL(ui + "/settings/shop");
+    const renamed = name + " Renamed";
+    await input("Shop name").fill(renamed);
+    await button("Save").click();
+    await page.getByText("Shop settings saved.", { exact: true }).waitFor();
+    assert.equal(
+      (await call("/rest/v1/businesses?select=shop_name&id=eq." + shop))[0]
+        .shop_name,
+      renamed,
+    );
+    await page.goto(ui);
+    await page.getByRole("link", { name: renamed, exact: true }).waitFor();
+    await page.goto(ui + "/more");
+    await page.getByText(renamed, { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    assert.equal(await input("Shop name").inputValue(), renamed);
+    await input("Shop name").fill(name);
+    await button("Save").click();
+    await page.getByText("Shop settings saved.", { exact: true }).waitFor();
     await input("Language").or(input("மொழி")).first().selectOption("en");
     await page.locator('html[lang="en"]').waitFor({ state: "attached" });
     await input("Invoice number prefix").fill("DEMO");
@@ -208,9 +228,8 @@ const rpc = (name, body, expected = 200) =>
     await button("Save profile").click();
     await page.getByText("Saved.", { exact: true }).waitFor();
     stage = "inline catalog creation and unsaved browser Back";
-    await page.goto(ui + "/bills");
-    await page.locator(".floating-action").click();
-    await page.getByRole("link", { name: "Add Purchase", exact: true }).click();
+    await page.goto(ui);
+    await page.getByRole("link", { name: "Add purchase", exact: true }).click();
     const newItem = "Inline QA " + randomUUID().slice(0, 8);
     await page
       .getByRole("combobox", { name: "Item", exact: true })
@@ -258,10 +277,8 @@ const rpc = (name, body, expected = 200) =>
     for (const path of ["", "parties", "bills"]) {
       await page.goto(ui + "/" + path);
       await button("Add New Sale").click();
-      await page
-        .getByRole("dialog")
-        .getByRole("link", { name: "Add Sale" })
-        .waitFor();
+      await page.waitForURL(ui + "/transactions/new/sale");
+      assert.equal(await page.getByRole("dialog").count(), 0);
     }
     await snap("01-quick-actions-mobile");
     const activityEndpoint = /\/rest\/v1\/financial_activity\?/;
@@ -280,7 +297,7 @@ const rpc = (name, body, expected = 200) =>
       .waitFor();
     await snap("29-loading-bills-mobile");
     releaseActivity();
-    await page.getByText("No transactions match these filters.").waitFor();
+    await heading("No bills yet").waitFor();
     await snap("30-empty-bills-mobile");
     await page.unroute(activityEndpoint);
     await page.route(activityEndpoint, (route) => route.abort());
@@ -289,7 +306,7 @@ const rpc = (name, body, expected = 200) =>
     await snap("31-bills-error-mobile");
     await page.unroute(activityEndpoint);
     await button("Try again").click();
-    await page.getByText("No transactions match these filters.").waitFor();
+    await heading("No bills yet").waitFor();
     const entry = async (kind) => {
       stage = kind;
       await page.goto(ui + "/transactions/new/" + kind);
@@ -302,14 +319,20 @@ const rpc = (name, body, expected = 200) =>
         .click();
       await heading("Review Transaction").waitFor();
     };
-    const confirm = async () => {
+    const saved = () =>
+      page.getByRole("status").filter({ hasText: "Transaction saved" });
+    const confirm = async (destination = "/bills") => {
+      await button("Confirm & Save").click();
+      await page.waitForURL(ui + destination);
+      await saved().waitFor();
+    };
+    const receipt = async () => {
       await button("Confirm & Save").click();
       await heading("Transaction posted").waitFor();
     };
-    const post = async () => {
-      await confirm();
-      await button("Continue").click();
-    };
+    const openSavedBill = () =>
+      saved().getByRole("link", { name: /^KB-/ }).click();
+    const post = confirm;
     const date = (d) => input("Business date").fill("2026-01-" + d);
     async function choose(field, id) {
       await field.click();
@@ -336,7 +359,7 @@ const rpc = (name, body, expected = 200) =>
     await date("10");
     await snap("16-opening-stock-mobile");
     await review();
-    await post();
+    await post("/items?item=" + item);
     stage = "opening stock CSV retry";
     await page.goto(ui + "/items/opening-stock-import");
     await page.locator("input[type=file]:enabled").waitFor();
@@ -351,8 +374,7 @@ const rpc = (name, body, expected = 200) =>
     await button("Review this row").click();
     assert.equal(await input("Quantity").inputValue(), "2.125");
     await review();
-    await confirm();
-    await button("Items · Opening Stock").click();
+    await confirm("/items/opening-stock-import");
     await page
       .getByText("Stock activity already exists.", { exact: true })
       .waitFor();
@@ -422,7 +444,7 @@ const rpc = (name, body, expected = 200) =>
     await confirm();
     await snap("05-success-mobile");
     stage = "invoice issuance, Tamil PDF and print";
-    await page.getByRole("link", { name: "View bill" }).click();
+    await openSavedBill();
     const salePath = page.url();
     await page
       .getByRole("link", { name: "Sales invoice", exact: true })
@@ -449,8 +471,6 @@ const rpc = (name, body, expected = 200) =>
     assert.ok(bytes.length > 1000);
     await language("en");
     await page.goto(salePath);
-    await page.goto(ui + "/transactions/new/sale");
-    await button("Continue").click();
     for (const [d, value] of [
       ["14", "0"],
       ["15", "25"],
@@ -466,7 +486,7 @@ const rpc = (name, body, expected = 200) =>
       if (value === "0") {
         stage = "payment reminder with live outstanding";
         await confirm();
-        await page.getByRole("link", { name: "View bill" }).click();
+        await openSavedBill();
         await page
           .getByRole("link", { name: "Sales invoice", exact: true })
           .click();
@@ -503,8 +523,6 @@ const rpc = (name, body, expected = 200) =>
         assert.match(customerReminder.searchParams.get("text"), /₹600\.00/);
         assert.equal(await page.locator(".dock").isVisible(), false);
         await page.goBack();
-        await page.goto(ui + "/transactions/new/sale");
-        await button("Continue").click();
       } else await post();
     }
     await entry("sale");
@@ -517,7 +535,7 @@ const rpc = (name, body, expected = 200) =>
         name: /^(Review transaction|Review Sale|Review Purchase)$/,
       })
       .click();
-    await page.getByText(/make stock negative/).waitFor();
+    await page.getByText(/Reduce the quantity or check the date/).waitFor();
     await snap("32-insufficient-stock-mobile");
     await direct({
       kind: "purchase",
@@ -536,15 +554,19 @@ const rpc = (name, body, expected = 200) =>
       .waitFor();
     await page.getByText(/Current stock before → after: 13 → 12/).waitFor();
     await snap("17-backdated-review-mobile");
-    await entry("collection");
-    await party("Customer", c);
+    await page.goto(ui + "/parties?party=" + c);
+    await page
+      .getByRole("link", { name: "Payment Received", exact: true })
+      .click();
     await date("16");
     await input("Amount (₹)").fill("25");
     await snap("06-collection-mobile");
     await review();
-    await post();
-    await entry("payment");
-    await party("Supplier", s);
+    await post("/parties?party=" + c);
+    await page.goto(ui + "/parties?party=" + s);
+    await page
+      .getByRole("link", { name: "Supplier Payment", exact: true })
+      .click();
     await date("17");
     await input("Amount (₹)").fill("50");
     await input("Payment allocation").selectOption("manual");
@@ -554,7 +576,7 @@ const rpc = (name, body, expected = 200) =>
       .fill("50");
     await snap("07-supplier-payment-mobile");
     await review();
-    await post();
+    await post("/parties?party=" + s);
     await entry("collection");
     await party("Customer", c);
     await date("18");
@@ -682,13 +704,14 @@ const rpc = (name, body, expected = 200) =>
     await entry("expense");
     await heading("Transaction posted").waitFor();
     await button("Continue").click();
+    await entry("expense");
     await input("Amount (₹)").fill("80");
     await input("Expense category").selectOption("rent");
     await date("22");
     await snap("19-expense-mobile");
     await review();
     await confirm();
-    await page.getByRole("link", { name: "View bill" }).click();
+    await openSavedBill();
     await page.getByText("Expense category: Rent").waitFor();
     const expenseUrl = page.url();
     await page.goto(ui + "/bills?type=expense");
@@ -705,7 +728,6 @@ const rpc = (name, body, expected = 200) =>
     const countBeforeCopy = (await call(activityQuery)).length;
     await button("Transaction options").click();
     await page.getByRole("link", { name: "Duplicate", exact: true }).click();
-    await button("Continue").click();
     assert.equal(await input("Amount (₹)").inputValue(), "80");
     assert.equal(await input("Expense category").inputValue(), "rent");
     assert.equal((await call(activityQuery)).length, countBeforeCopy);
@@ -866,13 +888,12 @@ const rpc = (name, body, expected = 200) =>
     await input("Amount (₹)").fill("123");
     await review();
     await confirm();
-    await page.getByRole("link", { name: "View bill" }).click();
+    await openSavedBill();
     const originalBill = page.url();
     const originalId = originalBill.split("/").at(-1);
     await button("Transaction options").click();
     await button("Edit").click();
     await page.getByRole("link", { name: "Prepare replacement" }).click();
-    await button("Continue").click();
     assert.equal(await input("Amount (₹)").inputValue(), "123");
     const preparationUrl = page.url();
     await input("Amount (₹)").fill("124");
@@ -897,14 +918,14 @@ const rpc = (name, body, expected = 200) =>
     await button("Save replacement draft and review reversal").click();
     await input("Reason for reversal").fill("Correct the recorded amount");
     await review();
-    await confirm();
+    await receipt();
     await page.reload();
     await heading("Transaction posted").waitFor();
     await button("Continue").click();
     assert.equal(await input("Amount (₹)").inputValue(), "124");
     await review();
     await snap("v0203-replacement-review");
-    await confirm();
+    await receipt();
     const replacementLink = await page
       .getByRole("link", { name: "View bill" })
       .getAttribute("href");
